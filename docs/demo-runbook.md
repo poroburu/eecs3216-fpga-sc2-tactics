@@ -60,6 +60,10 @@ Open [protocol.md](protocol.md) at "The rule" and point at the four-line key def
 tools/demo.sh watch          # visible SC2 window at normal speed; Ctrl-C to stop early
 ```
 
+The game starts with a 3 s countdown (`COUNTDOWN=0` turns it off): the board is already queried,
+so the VGA switches to the live layout, but no orders are issued until "GO". Before that the VGA
+still shows the last decision of the previous run.
+
 - The terminal prints every decision: Roach HP → the FPGA's target list, round-trip time,
   and FPGA clock cycles.
 - On VGA, the banner is cyan. Each Marine has a dimmed line to the Roach it is shooting,

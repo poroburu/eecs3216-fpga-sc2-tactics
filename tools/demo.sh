@@ -30,10 +30,10 @@ case "$cmd" in
   build)   tools/qbuild.sh quartus/sc2fpga sc2fpga ;;
   program) tools/program.sh ;;
   check)   python3 host/hw_check.py --port "$PORT" "$@" ;;
-  watch)   $PY host/sc2_demo.py --port "$PORT" --window --realtime --seed "${1:-1}" ;;
+  watch)   $PY host/sc2_demo.py --port "$PORT" --window --realtime --countdown "${COUNTDOWN:-3}" --seed "${1:-1}" ;;
   compare) $PY host/sc2_demo.py --port "$PORT" --episodes "${1:-5}" --seed 1 --quiet ;;
   model)   $PY host/sc2_demo.py --port model --policy "${1:-1}" --episodes "${2:-5}" --seed 1 --quiet ;;
-  scenario) $PY host/sc2_demo.py --port "$PORT" --window --realtime --scenario "scenarios/${1:?scenario name}.json" --seed "${2:-1}" ;;
+  scenario) $PY host/sc2_demo.py --port "$PORT" --window --realtime --countdown "${COUNTDOWN:-3}" --scenario "scenarios/${1:?scenario name}.json" --seed "${2:-1}" ;;
   sim)     sim/run_verilator.sh ;;
   *)       sed -n '2,12p' "$0" ;;
 esac
