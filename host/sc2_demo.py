@@ -46,7 +46,8 @@ def parse_args(argv=None):
     ap.add_argument("--realtime", action="store_true", help="play at normal game speed")
     ap.add_argument("--countdown", type=float, default=0.0,
                     help="real time only: count down this many seconds before the first orders; the board is "
-                         "queried throughout, so the VGA already shows the live layout during the countdown")
+                         "queried throughout, so the VGA already shows the live layout during the countdown "
+                         "(with --scenario the countdown runs before the squads are placed)")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
     a = ap.parse_args(argv)
@@ -125,6 +126,27 @@ def make_bot_class():
                 print(f"sync frame failed: {e}")
                 self.link.flush()
 
+        def _countdown(self) -> float:
+            """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
+            cfg = self.cfg
+            if cfg.countdown <= 0 or not cfg.realtime:
+                return 0.0
+            if self.go_at is None:
+                self.go_at = time.perf_counter() + cfg.countdown
+                if cfg.two_squads:
+                    self._sync()   # clears the VGA's picture of the previous run straight away
+            left = self.go_at - time.perf_counter()
+            if left > 0:
+                sec = int(left) + 1
+                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.40), (255, 255, 0), 32)
+                if sec != self.last_tick:
+                    self.last_tick = sec
+                    print(f"--- FPGA takes control in {sec} ---", flush=True)
+            elif self.last_tick:
+                self.last_tick = 0
+                print("--- GO ---", flush=True)
+            return left
+
         async def _setup(self):
             """Scenario setup: trim the map's units to the layout, walk the squads into place, sync."""
             loop = self.state.game_loop
@@ -181,6 +203,10 @@ def make_bot_class():
         async def on_step(self, iteration: int):
             cfg = self.cfg
             if not self.ready:
+                # Scenario: count down before the squads are placed. Once placed, Squad A stands within
+                # firing range and idle units fight on their own, so a countdown after setup is not a pause.
+                if self.layout is not None and self.plan is None and self._countdown() > 0:
+                    return
                 await self._setup()
                 return
             if self.layout is not None and self.sc["wave"] is None:
@@ -213,20 +239,8 @@ def make_bot_class():
                     m.move(Point2(pt))
                 return
 
-            hold = 0.0
-            if cfg.countdown > 0 and cfg.realtime:
-                if self.go_at is None:
-                    self.go_at = time.perf_counter() + cfg.countdown
-                hold = self.go_at - time.perf_counter()
-                if hold > 0:
-                    sec = int(hold) + 1
-                    self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.40), (255, 255, 0), 32)
-                    if sec != self.last_tick:
-                        self.last_tick = sec
-                        print(f"--- FPGA takes control in {sec} ---", flush=True)
-                elif self.last_tick:
-                    self.last_tick = 0
-                    print("--- GO ---", flush=True)
+            # Scenarios count down before setup (see above); plain games count down here, querying the board.
+            hold = self._countdown() if self.layout is None else 0.0
 
             reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
             self.snap_id = (self.snap_id + 1) & 0xFF
