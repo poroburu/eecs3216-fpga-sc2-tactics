@@ -4,7 +4,7 @@
 #   tools/demo.sh preflight     check board (JTAG), adapter (COM5), SC2 installs, Python env
 #   tools/demo.sh build         compile the bitstream with Quartus (~45 s)
 #   tools/demo.sh program       load the bitstream into the DE10-Lite (volatile)
-#   tools/demo.sh check         send 1,216 test vectors over UART, compare bit-exactly
+#   tools/demo.sh check         send 2,496 test vectors over UART, compare bit-exactly
 #   tools/demo.sh watch [seed]  visible Windows SC2, real time, FPGA picks every target
 #   tools/demo.sh compare [n]   n seeded headless games (step mode) with the current SW0 policy
 #   tools/demo.sh model [p]     same as compare but the Python reference replaces the board (p = 0/1)
