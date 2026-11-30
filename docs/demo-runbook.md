@@ -15,8 +15,9 @@ about board FOCUS or physical target-line evidence.
   - adapter TXD → `GPIO[0]` (header pin 1)
   - adapter RXD → `GPIO[1]` (header pin 2)
   - GND → GND
-- VGA monitor on the DE10-Lite VGA port. **Not yet tried on a real monitor**: only the
-  simulated frame and its 16.8 ms frame period have been checked.
+- VGA monitor on the DE10-Lite VGA port. Checked on a Dell monitor on November 30
+  ([photo](img/vga_board_v2.jpg)). If the left edge (the F of FOCUS) is cut off, run the
+  monitor's **Auto Adjust**: the mostly black picture can fool its auto-position.
 
 ## 10 minutes before
 
@@ -96,7 +97,11 @@ elements, +4.092 ns setup slack at 50 MHz.
 
 `SW8` up makes the board finish the current decision, show it on VGA/HEX, and **hold the
 reply** until `SW8` goes down. What the host and game do meanwhile follows from the RTL and
-`host/sc2_demo.py`; it has not been observed on the board yet (#15):
+`host/sc2_demo.py`, and was observed on the board on November 30 (#15): a 1.2 s and a 2.5 s
+pause returned the held reply with no error, and longer pauses produced exactly the timeout,
+stale-reply and clean-recovery sequence below (`evidence/board_sw8_pause_*.txt`). Nothing on the
+board shows that it is paused except the frozen VGA/HEX, so check SW8 (second switch from the
+left) first if the board stops answering:
 
 - **Step mode, pause shorter than `--timeout` (5 s):** the host is still waiting for the
   reply, so the game is frozen too. On release the reply arrives and play continues normally.
@@ -120,16 +125,19 @@ To inspect one decision, pause in step mode for less than 5 s, or run with `--ti
 | `check` fails with link errors | Check the three adapter wires and the 3.3 V jumper, then reprogram |
 | Everything on HEX is dark | The board was power-cycled: run `tools/demo.sh program` |
 | SC2 window never opens | `powershell.exe "Get-Process SC2_x64 \| Stop-Process"`, then retry. Headless still works: `host/.venv/bin/python host/sc2_demo.py --port win:COM5` |
+| SC2 window stays black (WSL log warns about hosts) | WSL is in NAT networking mode; `host/sc2fpga/winclient.py` detects this and uses the WSL gateway. If it still hangs, stop `SC2_x64` and retry |
+| Board stops replying, VGA frozen | `SW8` is up (pause). Put it down |
 | No board at all | `tools/demo.sh model 1` runs the same game with the Python reference. Say clearly that this is the software reference, not the FPGA. |
 
 ## Not yet demonstrated
 
-- The target lines on the real monitor. The markers and banner were seen working on November 8.
 - A full game where `SW0` is flipped partway through.
-- Live `KEY0`/`KEY1` edits, the both-keys reset, and the `SW8` pause behaviour described
-  above (#15).
-- The scripted scenarios in real time on the visible client (`tools/demo.sh scenario regroup_wins 1`).
-  In step mode they were run on the board on November 30 and matched the model run for run.
+
+Checked on the board on November 30 (second session, labelled bitstream): the V2 frame on a
+real monitor; the `SW8` pause; `regroup_wins` in real time on the visible client; live
+`KEY0`/`KEY1` Marine edits (9 → 16 → 1, board cap respected, 0 link errors,
+`evidence/board_keys_game.txt`); a Roach add with `SW2` up; and the both-keys reset clearing
+`LEDR1` without generating an edit (`evidence/board_keys_reset_probe.txt`).
 
 Checked on the board on November 30: `hw_check` 2496/2496 with `SW0` up; the `lanchester`
 set 1280/1280 with `SW1` up, with `SW3` and with `SW4`; FOCUS games identical to the model;
