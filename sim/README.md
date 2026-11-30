@@ -7,7 +7,8 @@ reference.
 
 ```bash
 python3 host/gen_vectors.py        # regenerate sim/vectors/*.mem and host/vectors/*.jsonl
-sim/run_verilator.sh               # all sets: directed (34), sc2_trace (182), random (1000)
+sim/run_verilator.sh               # all sets: directed (34), sc2_trace (182), random (1000),
+                                   # lanchester (1280), lanchester_keys (8), then tb_lanchester
 ```
 
 Verilator 5 is required. One user-space install that works:
@@ -18,7 +19,7 @@ curl -sL https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj bin/mic
 export PATH=~/.local/sc2fpga-sim/bin:$PATH
 ```
 
-`run_sim.sh` runs the same testbench in Questa FSE on Windows. All three sets pass there too.
+`run_sim.sh` runs the same testbench in Questa FSE on Windows. All five sets and `lanchester_unit` pass there too.
 It needs the Questa Starter licence listed in the Windows user variable `SALT_LICENSE_SERVER`
 (see [results](../docs/results.md)).
 
