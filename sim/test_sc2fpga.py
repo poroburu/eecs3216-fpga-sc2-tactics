@@ -296,6 +296,9 @@ class VectorStalenessTests(unittest.TestCase):
                     self.assertEqual((Path(d) / f"{name}.jsonl").read_bytes(),
                                      (ROOT / f"host/vectors/{name}.jsonl").read_bytes(),
                                      f"host/vectors/{name}.jsonl is stale: run python3 host/gen_vectors.py")
+            vectors.write_mem(vectors.frame_v2(), Path(d) / "frame_v2.mem")
+            self.assertEqual((Path(d) / "frame_v2.mem").read_bytes(), (ROOT / "sim/vectors/frame_v2.mem").read_bytes(),
+                             "sim/vectors/frame_v2.mem is stale: run python3 host/gen_vectors.py")
 
 
 if __name__ == "__main__":

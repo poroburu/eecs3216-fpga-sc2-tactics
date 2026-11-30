@@ -245,3 +245,16 @@ def lanchester_random(n_seq: int = 40, length: int = 25, seed: int = 3216) -> li
             q.frame(f"s{k}", sw, fr, sq, en)
         out += q.out
     return out
+
+
+def frame_v2() -> list:
+    """One V2 frame for tb_vga_frame (docs/img/vga_sim_v2.png): Squad A (6 Marines, P_A 36) strong
+    enough alone against 3 Roaches (P_E 36) attacks; Squad B (3, P_B 9) is 7 units away and regroups."""
+    q = V2Seq("frame_v2")
+    sw = SW_TUNED | 1                                     # FOCUS, SW1 on
+    q.frame("sync", sw, [], [], [])
+    a = [(512 + 13 * (k // 3), 436 + 13 * (k % 3)) for k in range(6)]
+    b = [(624 + 13 * (k // 3), 436 + 13 * (k % 3)) for k in range(3)]
+    roaches = [(424, 420 + 16 * k, 145 - 40 * k) for k in range(3)]
+    q.frame("strong_a", sw, a + b, [0] * 6 + [1] * 3, roaches)
+    return q.out

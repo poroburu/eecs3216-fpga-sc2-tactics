@@ -26,6 +26,10 @@ November 30, 2026; the full report is in
 | Pins | 121 / 360 | 121 |
 | Timing at 50 MHz | setup slack **+4.092 ns** (slow 85 °C); worst hold slack +0.118 ns (fast 0 °C); no failing paths | +4.283 ns setup, +0.109 ns hold |
 
+With the labelled VGA display (`rtl/vga_text.sv`): 20,182 LEs, 5,900 registers, 280 memory bits,
+setup slack +3.376 ns, hold +0.134 ns, no critical warnings
+([`evidence/sc2fpga-vga-labels-fit-and-timing.txt`](evidence/sc2fpga-vga-labels-fit-and-timing.txt)).
+
 ## Correctness
 
 Every result below is a byte-for-byte match of the full reply, including cycle count and
