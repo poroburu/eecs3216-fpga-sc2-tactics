@@ -6,6 +6,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s sim -p 'test_*.py' -v
+      - name: Regenerated test vectors match the committed ones
+        run: |
+          python3 host/gen_vectors.py
+          git diff --exit-code -- host/vectors sim/vectors
+          test -z "$(git status --porcelain -- host/vectors sim/vectors)"
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - run: python3 sim/run_rtl.py
   demo:
