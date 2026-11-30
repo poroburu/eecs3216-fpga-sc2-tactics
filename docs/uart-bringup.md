@@ -28,6 +28,8 @@ The wire colours belong to this particular jumper set, so check them against
 the adapter silkscreen (`VCC GND TXD RXD RTS CTS`, left to right with the
 labels upright). If a jumper is replaced, go by pin labels, not colour.
 
+![SH-U09C5 adapter wired to DE10-Lite JP1: blue TXD to pin 1, green RXD to pin 2, black GND to pin 12](img/uart-jp1-wiring.svg)
+
 ### JP1 header reference
 
 From the Terasic DE10-Lite User Manual, section 3.5 "Using 2x20 GPIO Expansion
