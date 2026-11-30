@@ -147,6 +147,21 @@ def make_bot_class():
                 print("--- GO ---", flush=True)
             return left
 
+        def _show(self, marines):
+            """Display-only query while the squads walk into place: the VGA follows the live layout, but
+            the reply is not applied. The sync frame at the end of setup clears the FSM state it built."""
+            marines = sorted(marines, key=lambda u: u.tag)
+            enemies = sorted(self.enemy_units, key=lambda u: u.tag)
+            if not marines or not enemies:
+                return
+            reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
+            self.snap_id = (self.snap_id + 1) & 0xFF
+            squads = [self.squads.squad_of.get(m.tag, 0) for m in marines]
+            try:
+                self.link.query(build_frame(self.snap_id, reach, marines, enemies, squads).snapshot)
+            except (LinkError, ValueError):
+                self.link.flush()
+
         async def _setup(self):
             """Scenario setup: trim the map's units to the layout, walk the squads into place, sync."""
             loop = self.state.game_loop
@@ -169,6 +184,7 @@ def make_bot_class():
                 for m in far:
                     if m.is_idle:
                         m.move(Point2(self.plan.target[m.tag]))
+                self._show(kept)
                 return
             self._sync()
             self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
