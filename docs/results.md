@@ -12,15 +12,19 @@
 
 ## Synthesis (Quartus, `quartus/sc2fpga`)
 
-| Resource | Used |
-|---|---|
-| Logic elements | 15,847 / 49,760 (32 %); about 9,200 of these draw the target lines |
-| Registers | 4,194 |
-| Embedded multiplier 9-bit elements | 68 / 288 (4 for distances, 64 for 16 VGA target lines) |
-| Memory bits | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
-| PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) |
-| Pins | 121 / 360 |
-| Timing, slow 85 °C model, 50 MHz | setup slack +4.283 ns; worst hold slack +0.109 ns (fast model); no failing paths |
+The current demo build is the two-squad Lanchester design from PR #12. It was rebuilt on
+November 30, 2026; the full report is in
+[`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt).
+
+| Resource | Nov 30 (Lanchester, PR #12) | Nov 8 (targeting only) |
+|---|---|---|
+| Logic elements | 18,416 / 49,760 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
+| Registers | 5,788 | 4,194 |
+| Embedded multiplier 9-bit elements | 88 / 288 | 68 (4 for distances, 64 for 16 VGA target lines) |
+| Memory bits | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
+| PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 |
+| Pins | 121 / 360 | 121 |
+| Timing at 50 MHz | setup slack **+4.092 ns** (slow 85 °C); worst hold slack +0.118 ns (fast 0 °C); no failing paths | +4.283 ns setup, +0.109 ns hold |
 
 ## Correctness
 
@@ -32,6 +36,9 @@ checksum, against `host/sc2fpga/reference.py`.
 | Directed (34): ties, empty sets, range boundary, max coordinates, 16×16, all error codes, recovery | 34 / 34 | 34 / 34 |
 | SC2 trace (182): 91 recorded snapshots × 2 policies | 182 / 182 | 182 / 182 |
 | Random (1,000): 515 with FOCUS in simulation | 1000 / 1000 | 1000 / 1000 |
+| Lanchester (1,280): V2 two-squad sequences, every switch mode, errors and recovery | 1280 / 1280 | 1280 / 1280 with `SW1` down (PR #12); `SW1` up not yet recorded |
+| Lanchester keys (8): KEY edits and the both-keys reset (simulation only) | 8 / 8 | n/a |
+| `tb_lanchester` (9 directed FSM checks) | pass | n/a |
 | Mutation check: one corrupted expected byte | detected | n/a |
 
 The VGA frame period in simulation is 16,800,000 ns, exactly 800 × 525 × 2 clocks
@@ -226,7 +233,7 @@ board only misjudges the exact tie while it is already attacking.
 ## Known warnings and limits
 
 - Quartus warnings are expected ones: the input-only UART RX pin, permanently enabled
-  UART TX, unused `SW9..5`, decimal-point segments tied off, and a LogicLock licence
+  UART TX, unused `SW7..5`, decimal-point segments tied off, and a LogicLock licence
   notice. There are no critical warnings and no latches.
 - Questa FSE needs the free Questa Starter licence generated for this PC's network adapter
   (fixed-node). Point the Windows user variable `SALT_LICENSE_SERVER` at the licence file.

@@ -119,12 +119,14 @@ The banner shows the policy: cyan for CLOSEST, orange for FOCUS, red after an er
 **To the FPGA:** Marine x/y, Roach x/y/HP, `reach2`, and a snapshot id.
 **Not sent:** Marine HP, cooldowns, unit types, terrain. The two rules do not use them.
 **From the FPGA:** one Roach index per Marine, the policy used, a status code, and the
-cycle count. The FPGA returns targets only; moving, retreating and holding are not part
-of this demo.
+cycle count. In V1 the FPGA returns targets only. In V2 (`--two-squads`, PR #12) it also
+returns each squad's state (ATTACK / REGROUP / FALLBACK, last stand), a rally or retreat point
+per squad, the strengths P_A, P_B, P_AB, P_E, and any KEY unit edits ([protocol](protocol.md)).
 
-The only command the host ever sends to SC2 is `Attack(<the Roach the FPGA chose>)`
-(`host/sc2_demo.py`, a single call). It sends it only when that Marine's target changed
-or the Marine is idle.
+In V1 the only command the host ever sends to SC2 is `Attack(<the Roach the FPGA chose>)`.
+It sends it only when that Marine's target changed or the Marine is idle. In V2 a squad in
+REGROUP or FALLBACK gets `Move(<the board's rally point>)` instead, and KEY edits become SC2
+debug create/kill commands (`host/sc2fpga/tactics.py`: `plan_orders`, `plan_edit`).
 
 | Hard-coded | Where | Effect |
 |---|---|---|
@@ -165,20 +167,25 @@ which is how the input registers are protected during a computation.
 
 ## Board controls
 
+This is the layout since PR #12; `rtl/sc2fpga_top.sv` has the same list in its header.
+
 | Control | Function |
 |---|---|
 | `SW0` | Policy: down = CLOSEST, up = FOCUS. Read at the start of each computation and echoed in the reply. |
-| `SW4..SW1` | Pick Marine k: `HEX1` shows k, `HEX0` shows its target (`-` = none) |
-| `KEY0` | Reset |
-| `KEY1` | Clear the sticky error/overrun LEDs |
-| `HEX5:4` | Snapshot id (hex). It counts up while the game runs. |
-| `HEX3` | `C` or `F` (policy used for the shown result) |
-| `HEX2` | Last status code (0 = OK) |
-| `LEDR0` | `SW0` |
-| `LEDR1` | A frame is being received |
-| `LEDR2` | Sticky error |
-| `LEDR3` | Sticky overrun |
-| `LEDR9..4` | Bar graph of how many *different* Roaches are being targeted. FOCUS keeps it short. |
+| `SW1` | Lanchester guard (V2): down = always ATTACK, up = square-law ATTACK / REGROUP / FALLBACK |
+| `SW2` | Which unit the keys edit: down = Marines, up = Roaches |
+| `SW3` | Cautious: attack only at 2× enemy strength (wins over `SW4`) |
+| `SW4` | Reckless: attack at 0.5× enemy strength |
+| `SW8` | Pause: the board computes and displays the decision, then holds the reply while `SW8` is up |
+| `SW9` | HEX view: down = proposal view, up = debug view |
+| `KEY0` | Add one unit of the `SW2` type (reported to the host in the next V2 reply) |
+| `KEY1` | Remove one unit of the `SW2` type |
+| `KEY0` + `KEY1` held ~1 s | Reset: squad states, pending edits, sticky error flags |
+| `HEX5:4`, `HEX3:0` (`SW9` down) | Last status code; clock cycles of target selection (`nF·nE + 2`, Lanchester step not included) |
+| `HEX5:4`, `HEX3`, `HEX2`, `HEX1:0` (`SW9` up) | Snapshot id; `C`/`F` policy; status; squad A / B state (0 ATTACK, 1 REGROUP, 2 FALLBACK) |
+| `LEDR0`, `LEDR1`, `LEDR2` | Packet received OK; packet rejected (sticky); overrun (sticky) |
+| `LEDR3`, `LEDR4`, `LEDR5` | `SW0`; `SW1`; squads together |
+| `LEDR7:6`, `LEDR9:8` | Squad A state; squad B state |
 
 ## Why the hardware is "correct", not just "plausible"
 

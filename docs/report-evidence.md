@@ -1,0 +1,38 @@
+# Final-report evidence map and deviations from the proposal
+
+This maps every test in the proposal's "Concrete Specifications and Testable Features"
+section ([`proposal/main.tex`](proposal/main.tex), §5) to its evidence, and lists where the
+build differs from the proposal. Status as of November 30, 2026. The board-side items in the
+"still to record" column need the DE10-Lite and can't be produced in simulation.
+
+## Proposal tests → evidence
+
+| Proposal test | Evidence | Status |
+|---|---|---|
+| **Targeting decisions match a Python reference** (SW0 CLOSEST / FOCUS) | Simulation: all five vector sets byte-exact in Verilator (CI) and Questa (`sim/run_sim.sh`): directed 34, sc2_trace 182, random 1000, lanchester 1280, lanchester_keys 8. Board: `hw_check` 2496/2496 with SW1 down ([PR #12](https://github.com/poroburu/eecs3216-fpga-sc2-tactics/pull/12)); CLOSEST games match the reference game for game ([results.md](results.md#gameplay-defeatroaches-step-mode-8-loops-per-decision-seeds-110)). Host unit tests: `sim/test_sc2fpga.py` | Board FOCUS games (`tools/demo.sh compare 10`, SW0 up) still to record (#19) |
+| **Squad attack / regroup / hold decisions match the reference** | `lanchester` vectors (1280 cases, all switch modes) and `sim/tb_lanchester.sv` (9 directed checks) pass in simulation; FSM unit tests in `sim/test_sc2fpga.py` | Board: `hw_check --set lanchester` with SW1 up, SW1+SW3, SW1+SW4 still to record (#15) |
+| **Same-start fights, regrouping on vs off (SW1)** | Scripted layouts ([scenarios/README.md](../scenarios/README.md)), 3 layouts × 10 seeds × SW1 on/off on `--port model`: [results.md](results.md#regrouping-on-vs-off-scripted-scenarios---port-model-november-30-2026), raw `evidence/regroup_model.jsonl`. Regrouping did **not** help (2/10 vs 10/10 waves on `regroup_wins`); cause analysed there | Same table on the board still to record (#17) |
+| **VGA: bars match reported strengths, Marine colours match squad states, while paused** | Simulated frames from the `VGA_R/G/B` pins (`sim/tb_vga_frame.sv`): [`img/vga_sim_p0.png`](img/vga_sim_p0.png), [`img/vga_sim_p1.png`](img/vga_sim_p1.png) | Photo of the monitor with SW8 (pause) up, compared with the host terminal line, still to take (#15/#18) |
+| **UART: corrupted packet → LEDR1 lights, HEX5:4 show the error code, next packet processed without reset** | Simulation: directed cases `p*_bad_checksum`, `p*_bad_count_*`, `p*_bad_range`, `p*_timeout` each followed by `p*_recover`; V2 `bad_checksum`/`bad_squad` followed by `after_errors`, all byte-exact through the UART pins. LEDR1 = `err_sticky`, HEX5:4 = `d_status` in the proposal HEX view (`rtl/sc2fpga_top.sv`) | Board recording (photo of LEDR1 + HEX5:4 after `hw_check --set directed`) still to take |
+| **Cycle count per decision on HEX3:0** | `cycles` in every reply equals `nF·nE + 2` (reference `expected_cycles`), checked byte-exact in all vector sets | Shown on HEX3:0 in the proposal view (SW9 down); see the note below |
+| **Timing and resources** | Quartus fit and timing for the demo build: [`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt) (18,416 LEs, +4.092 ns setup slack at 50 MHz, no critical warnings) | — |
+| **Lanchester law itself** (K_ROACH = 4) | 384-fight sweep: [results.md](results.md#lanchester-calibration-is-k_roach--4-right-november-30-2026), raw `evidence/lanchester_sweep.jsonl` | — |
+
+**HEX3:0 counts target selection only.** The value is `nF·nE + 2` clocks from `start` until
+the last Marine–Roach pair leaves the ranking pipeline (`rtl/target_select.sv`). In V2 the
+sequential Lanchester step (`rtl/lanchester_ctrl.sv`) runs after that and is not included;
+the issue tracker estimates about 21 more cycles. Both are well under 1 µs; the serial link
+dominates the round trip (milliseconds).
+
+## Deviations from the proposal
+
+| Proposal | Build | Why |
+|---|---|---|
+| KEY0 resets squad states and error flags | **KEY0 adds** one unit of the SW2 type; **KEY0 + KEY1 held ~1 s** resets (plus a power-on reset) | The keys became live unit editing for the demo (the board reports presses in spare V2 reply bits and the host applies them with SC2 debug commands) |
+| KEY1 pauses the game (board holds its reply) | **SW8** pauses; **KEY1 removes** one unit of the SW2 type | A switch holds the pause without a finger on it; KEY1 was needed for remove |
+| SW1 turns regrouping on/off | as proposed; **SW2** selects the KEY unit (Marine/Roach), **SW3** cautious (attack only at 2× enemy strength), **SW4** reckless (0.5×), **SW9** HEX debug view | Threshold modes added to show the comparison's sensitivity |
+| "Reengage … else hold back" | **FALLBACK**: retreat 6 map units away from the enemy centroid, then a committed **last-stand ATTACK** after 28 decisions (about 10 s); a new wave or reinforcements cancel it | Holding in place stalled forever on DefeatRoaches, whose Roaches never advance (the "wave-2 stall") |
+| VGA test "while paused (KEY1)" | while paused with **SW8** | follows the control change |
+| Square lookup table and multiplier for P = kN² | Sequential datapath; K_ROACH = 4 is a shift | Timing: the combinational version had −33.7 ns slack; the sequential one has +4.09 ns |
+| Proposed two-squad variant of DefeatRoaches | Scripted layouts built from the map's own units ([scenarios/README.md](../scenarios/README.md)) | The map's triggers count only the units it spawned, so debug-created replacements end the round |
+| Success: "the combined force wins the wave, vs. regrouping off" | Measured: the squads do arrive with survivors, but lose more waves with regrouping on | Mid-fight FALLBACK when P drops below P_E, because P_E ignores Roach HP ([results.md](results.md)) |
