@@ -31,12 +31,15 @@ November 30, 2026; the full report is in
 Every result below is a byte-for-byte match of the full reply, including cycle count and
 checksum, against `host/sc2fpga/reference.py`.
 
+Board columns: November 8 with `SW0` = CLOSEST; November 30 with the current Lanchester
+bitstream (18,416 LEs), logs in `docs/evidence/hw_check_*.txt`.
+
 | Set | Verilator and Questa (through the UART pins) | Board over COM5 (`SW0` = CLOSEST) |
 |---|---|---|
-| Directed (34): ties, empty sets, range boundary, max coordinates, 16×16, all error codes, recovery | 34 / 34 | 34 / 34 |
+| Directed (34): ties, empty sets, range boundary, max coordinates, 16×16, all error codes, recovery | 34 / 34 | 34 / 34 (also with `SW0` = FOCUS: the full default check, 2496 / 2496) |
 | SC2 trace (182): 91 recorded snapshots × 2 policies | 182 / 182 | 182 / 182 |
 | Random (1,000): 515 with FOCUS in simulation | 1000 / 1000 | 1000 / 1000 |
-| Lanchester (1,280): V2 two-squad sequences, every switch mode, errors and recovery | 1280 / 1280 | 1280 / 1280 with `SW1` down (PR #12); `SW1` up not yet recorded |
+| Lanchester (1,280): V2 two-squad sequences, every switch mode, errors and recovery | 1280 / 1280 | 1280 / 1280 each with `SW1` down, `SW1` up, `SW1`+`SW3` (cautious) and `SW1`+`SW4` (reckless), all with `SW0` = FOCUS |
 | Lanchester keys (8): KEY edits and the both-keys reset (simulation only) | 8 / 8 | n/a |
 | `tb_lanchester` (9 directed FSM checks) | pass | n/a |
 | Mutation check: one corrupted expected byte | detected | n/a |
@@ -61,16 +64,20 @@ bridge latency. It is not FPGA compute.
 |---|---|---|
 | **Board, SW0 = CLOSEST** | 12 72 37 12 13 12 22 22 72 47 | **32.1** |
 | Python reference, CLOSEST (exploration sweep) | 12 72 37 12 13 12 22 22 72 47 | 32.1 |
-| Python reference, FOCUS | see `explore/results/defeatroaches_sweep.jsonl` | 62.4 |
+| **Board, SW0 = FOCUS** (November 30) | 37 92 37 47 37 46 57 82 107 82 | **62.4** |
+| Python reference, FOCUS (`--port model`, November 30) | 37 92 37 47 37 46 57 82 107 82 | 62.4 |
 
-The board matched the reference **game for game**, including game length and order
-count. Board runs with `SW0` = FOCUS are still to be recorded: flip the switch and run
-`tools/demo.sh compare 10`.
+The board matched the reference **game for game** under both policies, including game length
+and order count. For FOCUS all 1,102 decisions (snapshot, positions and targets) are
+identical between board and model, with 0 link errors and a median round trip of 13.9 ms
+(`docs/evidence/board_focus_games.jsonl`).
 
-## Regrouping on vs off: scripted scenarios (`--port model`), November 30, 2026
+## Regrouping on vs off: scripted scenarios (model and board), November 30, 2026
 
 Same starts, same seeds, `SW1` the only difference (`tools/compare_regroup.py --port model --seeds 10`;
-raw rows in `docs/evidence/regroup_model.jsonl`). The layouts are described in `scenarios/README.md`.
+raw rows in `docs/evidence/regroup_model.jsonl`). **The board (`--port win:COM5`, `SW0` up,
+`SW1` flipped by hand) gave exactly the same 60 runs**: every wave result, score, length,
+together-loop and survivor count identical, 0 link errors (`docs/evidence/regroup_board.jsonl`). The layouts are described in `scenarios/README.md`.
 Every run stops when the first wave is decided (`--first-wave-only`). FOCUS, tuned threshold.
 
 | Layout | SW1 | Runs | Waves won | Survivors when together | Survivors at end | Score | Length (loops) | Runs with an off-screen rally point |
@@ -113,8 +120,6 @@ Possible fixes, none applied because the RTL is frozen for the demo:
 - count enemy strength from HP, for example K·(ΣHP/145)² instead of K·M²;
 - stay in ATTACK once engaged, unless the squad's own strength falls well below the enemy's.
 
-Board runs of the same table are still to be recorded: `tools/compare_regroup.py --port win:COM5 --seeds 10`
-prompts for SW1.
 
 <details><summary>Per-run results</summary>
 

@@ -125,9 +125,12 @@ To inspect one decision, pause in step mode for less than 5 s, or run with `--ti
 ## Not yet demonstrated
 
 - The target lines on the real monitor. The markers and banner were seen working on November 8.
-- `hw_check` with `SW0` up. Only CLOSEST has been checked on the board, because the
-  switch has to be flipped by hand. FOCUS cases (directed, SC2 traces, and about half the random set) pass in simulation.
 - A full game where `SW0` is flipped partway through.
-- `hw_check --set lanchester` with `SW1` up (and with `SW3`, `SW4`), live `KEY0`/`KEY1` edits,
-  the both-keys reset, and the `SW8` pause behaviour described above (#15).
-- The scripted two-squad scenarios on the board (`tools/demo.sh scenario regroup_wins 1`, #16/#17).
+- Live `KEY0`/`KEY1` edits, the both-keys reset, and the `SW8` pause behaviour described
+  above (#15).
+- The scripted scenarios in real time on the visible client (`tools/demo.sh scenario regroup_wins 1`).
+  In step mode they were run on the board on November 30 and matched the model run for run.
+
+Checked on the board on November 30: `hw_check` 2496/2496 with `SW0` up; the `lanchester`
+set 1280/1280 with `SW1` up, with `SW3` and with `SW4`; FOCUS games identical to the model;
+a corrupted packet lighting `LEDR1` with `01` on `HEX5:4` and the next packet processed.

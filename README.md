@@ -22,10 +22,11 @@ where the build deviates from the proposal.
 **Status (November 30, 2026).** The two-squad Lanchester controller (PR #12) is
 implemented: per-squad ATTACK / REGROUP / FALLBACK with a last stand, threshold modes, live
 KEY unit edits and SW8 pause, with strength bars and squad states on VGA. It passes every
-vector set in simulation, and `hw_check` passes on the board with `SW1` down. Still to
-record on the board: `SW1`-up vector checks, KEY/pause behaviour, FOCUS games, and the
-scripted scenarios. On the model, regrouping did not improve outcomes
-([results](docs/results.md#regrouping-on-vs-off-scripted-scenarios---port-model-november-30-2026)).
+vector set in simulation and on the board: `hw_check` with `SW0` up, and the Lanchester set
+with `SW1` up, cautious and reckless. Board FOCUS games and all 60 scripted-scenario runs
+match the software model exactly. Still to record on the board: live KEY edits and the
+`SW8` pause. Regrouping did not improve outcomes, on the board or the model
+([results](docs/results.md#regrouping-on-vs-off-scripted-scenarios-model-and-board-november-30-2026)).
 
 - [Updated one-page proposal PDF](docs/proposal/proposal.pdf)
 - [Editable proposal](docs/proposal/proposal.tex)
