@@ -19,7 +19,10 @@ UART at 115200 baud, 8-N-1, LSB first.
 |---|---|---|
 | FPGA RX | `GPIO[0]` = PIN_V10 (header pin 1) | FT232R TXD |
 | FPGA TX | `GPIO[1]` = PIN_W10 (header pin 2) | FT232R RXD |
-| Ground | header GND | GND |
+| Ground | header pin 12 (or 30) | GND |
+
+See [UART bring-up](uart-bringup.md) for wire colours, the full JP1 map and
+the 5 V/3.3 V pins to avoid.
 
 The pins were found on November 8, 2026 with `tools/pinfind`, a safe pin-discovery
 bitstream. The adapter is COM5 on Windows.

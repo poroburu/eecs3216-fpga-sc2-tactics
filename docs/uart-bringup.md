@@ -2,26 +2,73 @@
 
 ## Established setup
 
-The earlier project thread established COM5, an Altera USB-Blaster, 3.3 V
-settings confirmed by the user, and this wiring from the user's diagram:
+The earlier project thread established COM5, an Altera USB-Blaster, and 3.3 V
+settings confirmed by the user. The wiring below is from the user's diagram,
+with wire colours read from a photo of the adapter's header silkscreen
+(November 29, 2026).
 
 ```text
-SH-U09C5 TXD -----------------> JP1 pin 1 / GPIO[0] / MAX 10 V10 (uart_rx)
-SH-U09C5 RXD <----------------- JP1 pin 2 / GPIO[1] / MAX 10 W10 (uart_tx)
-SH-U09C5 GND ------------------ JP1 pin 12 (GND)
-SH-U09C5 VCC                    disconnected; board powered via USB
+SH-U09C5 TXD (blue)  -----------------> JP1 pin 1  / GPIO[0] / MAX 10 PIN_V10 (uart_rx)
+SH-U09C5 RXD (green) <----------------- JP1 pin 2  / GPIO[1] / MAX 10 PIN_W10 (uart_tx)
+SH-U09C5 GND (black) ------------------ JP1 pin 12 (GND); pin 30 is also GND
+SH-U09C5 VCC (dark orange)              disconnected; board powered via USB
+SH-U09C5 RTS (light orange), CTS (white) unused
 ```
 
-JP1 physical pin numbers differ from GPIO indices. Confirm pin 1 from board
-markings. Wire colours were not recorded and are not signal identifiers.
-The diagram transcription and checked-in QSF preserve the actual signal mapping.
+| Wire | Adapter pin | JP1 pin | FPGA signal |
+|---|---|---|---|
+| Blue | TXD | 1 | `GPIO[0]`, PIN_V10, `uart_rx`, 3.3-V LVTTL |
+| Green | RXD | 2 | `GPIO[1]`, PIN_W10, `uart_tx`, 3.3-V LVTTL |
+| Black | GND | 12 (or 30) | GND |
+| Dark orange | VCC | none | Can be 5 V. Keep it insulated. |
+| Light orange | RTS | none | unused |
+| White | CTS | none | unused |
 
-Sources: [Terasic-authored manual, June 5 2020, GPIO section](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf)
+The wire colours belong to this particular jumper set, so check them against
+the adapter silkscreen (`VCC GND TXD RXD RTS CTS`, left to right with the
+labels upright). If a jumper is replaced, go by pin labels, not colour.
+
+### JP1 header reference
+
+From the Terasic DE10-Lite User Manual, section 3.5 "Using 2x20 GPIO Expansion
+Headers", Figure 3-18 and Table 3-7 (p. 30-31). The June 5, 2020 and
+October 17, 2022 revisions have identical content for this section.
+
+```text
+          GPIO (JP1)
+PIN_V10  GPIO_[0]   1 o o 2   GPIO_[1]  PIN_W10   <- UART RX / TX
+PIN_V9   GPIO_[2]   3 o o 4   GPIO_[3]  PIN_W9
+PIN_V8   GPIO_[4]   5 o o 6   GPIO_[5]  PIN_W8
+PIN_V7   GPIO_[6]   7 o o 8   GPIO_[7]  PIN_W7
+PIN_W6   GPIO_[8]   9 o o 10  GPIO_[9]  PIN_V5
+         5V        11 o o 12  GND                 <- 5 V next to GND: count carefully
+          ...                  ...
+         3.3V      29 o o 30  GND
+          ...                  ...
+PIN_AB2  GPIO_[34] 39 o o 40  GPIO_[35] PIN_AA2
+```
+
+In the manual's board photo, JP1 runs along the right edge of the board, with
+pins 1 and 2 at the end near the USB-Blaster connector and pins 39 and 40 near
+the VGA port. The figure doesn't show which column is nearer the board edge.
+Before connecting anything:
+
+- Find pin 1 from the board marking (a square pad or a printed "1").
+- With the board unpowered, pin 12 should show continuity to the VGA
+  connector shell (GND).
+- Make sure nothing touches pin 11 (5 V) or pin 29 (3.3 V).
+
+JP1 physical pin numbers differ from GPIO indices. The diagram transcription
+and checked-in QSF preserve the actual signal mapping.
+
+Sources: [Terasic-authored manual, June 5 2020, GPIO section](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf),
+the October 17, 2022 revision of the same manual,
 and [DSD TECH adapter specifications](https://www.deshide.com/product-details_1663161.html).
 Confirm **TX and RX** selections are 3.3 V on the actual adapter, with USB
 disconnected before changing jumpers. Do not infer TX/RX levels from VCC alone.
 Leave VCC disconnected; no 5 V UART may reach the FPGA. Remove any TEST/TXD–RXD
-loopback for normal use. Power the FPGA separately.
+loopback for normal use. Power the FPGA separately. If the loopback test gets
+no bytes back, swap the blue and green wires first, then check GND.
 
 ## Reproduce the GPIO path test
 
