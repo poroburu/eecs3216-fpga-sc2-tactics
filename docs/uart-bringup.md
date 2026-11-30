@@ -51,12 +51,15 @@ PIN_AB2  GPIO_[34] 39 o o 40  GPIO_[35] PIN_AA2
 In the manual's board photo, JP1 runs along the right edge of the board, with
 pins 1 and 2 at the end near the USB-Blaster connector and pins 39 and 40 near
 the VGA port. The figure doesn't show which column is nearer the board edge.
-Before connecting anything:
+On November 29, 2026 the user checked the board by eye against this layout
+(pins 1 and 2 at the USB-Blaster end) and confirmed it matches. No meter was
+used. Before connecting anything:
 
 - Find pin 1 from the board marking (a square pad or a printed "1").
-- With the board unpowered, pin 12 should show continuity to the VGA
-  connector shell (GND).
 - Make sure nothing touches pin 11 (5 V) or pin 29 (3.3 V).
+- The loopback test below is the electrical check: all bytes returning
+  confirms TX, RX and GND together. If you have a meter, pin 12 should also
+  show continuity to the VGA connector shell with the board unpowered.
 
 JP1 physical pin numbers differ from GPIO indices. The diagram transcription
 and checked-in QSF preserve the actual signal mapping.
