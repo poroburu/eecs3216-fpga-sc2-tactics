@@ -8,6 +8,7 @@
 #   tools/demo.sh watch [seed]  visible Windows SC2, real time, FPGA picks every target
 #   tools/demo.sh compare [n]   n seeded headless games (step mode) with the current SW0 policy
 #   tools/demo.sh model [p]     same as compare but the Python reference replaces the board (p = 0/1)
+#   tools/demo.sh scenario <name> [seed]  scripted two-squad layout from scenarios/<name>.json, real time
 #   tools/demo.sh sim           run the Verilator testbench (needs verilator on PATH)
 set -euo pipefail
 root=$(realpath "$(dirname "$0")/..")
@@ -32,6 +33,7 @@ case "$cmd" in
   watch)   $PY host/sc2_demo.py --port "$PORT" --window --realtime --seed "${1:-1}" ;;
   compare) $PY host/sc2_demo.py --port "$PORT" --episodes "${1:-5}" --seed 1 --quiet ;;
   model)   $PY host/sc2_demo.py --port model --policy "${1:-1}" --episodes "${2:-5}" --seed 1 --quiet ;;
+  scenario) $PY host/sc2_demo.py --port "$PORT" --window --realtime --scenario "scenarios/${1:?scenario name}.json" --seed "${2:-1}" ;;
   sim)     sim/run_verilator.sh ;;
-  *)       sed -n '2,13p' "$0" ;;
+  *)       sed -n '2,12p' "$0" ;;
 esac

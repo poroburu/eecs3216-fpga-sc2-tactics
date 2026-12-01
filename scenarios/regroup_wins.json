@@ -1,0 +1,15 @@
+{
+  "name": "regroup_wins",
+  "description": "Squad A (3 Marines, P_A 9) waits just outside Roach range; Squad B (5, P_B 25) starts 8 units further back. 3 Roaches (P_E 36).",
+  "expect": "SW1 on: A is too weak alone and regroups with B; together (P_AB 64 >= 36) they attack. SW1 off: both squads attack at once and A arrives first.",
+  "roaches": 3,
+  "squad_a": {
+    "n": 3,
+    "dx": 6.0
+  },
+  "squad_b": {
+    "n": 5,
+    "dx": 12.5
+  },
+  "dy": 0.5
+}

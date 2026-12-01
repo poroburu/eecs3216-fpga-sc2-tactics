@@ -1,0 +1,15 @@
+{
+  "name": "both_weak",
+  "description": "Two 3-Marine squads (P 9 each, combined 36) against 4 Roaches (P_E 64).",
+  "expect": "SW1 on: the squads regroup, are still too weak together, fall back 6 units, then make a last stand after 28 decisions. SW1 off: both attack at once.",
+  "roaches": 4,
+  "squad_a": {
+    "n": 3,
+    "dx": 6.0
+  },
+  "squad_b": {
+    "n": 3,
+    "dx": 12.5
+  },
+  "dy": 0.5
+}
