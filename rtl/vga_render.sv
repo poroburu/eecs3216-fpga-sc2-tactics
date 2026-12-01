@@ -1,15 +1,17 @@
 // Schematic VGA view of the last computed snapshot + Lanchester strength bars and squad states.
 //
-//   rows 0..23    : Policy/error banner (orange=FOCUS, cyan=CLOSEST, red=error) with swatches:
-//                   KEY unit (green=Marines, red=Roaches), threshold mode (grey=tuned, blue=cautious,
-//                   red=reckless), Squad A/B state, SW1 indicator.
+//   rows 0..23    : Policy/error banner (orange=FOCUS, cyan=CLOSEST, red=error) with labelled fields
+//                   (vga_text.sv): policy, SW1 ON/OFF, threshold mode (grey TUNED 1x, blue CAUTIOUS 2x,
+//                   red RECKLESS .5x), KEY unit (green MARINE, red ROACH), and in V2 "A:<state>" and
+//                   "B:<state>" on the squad's state colour.
 //   rows 24..419  : 2D tactical map. In V2 mode Marines are coloured by squad state
-//                   (green=ATTACK, yellow=REGROUP, blue=FALLBACK, orange=last-stand ATTACK;
-//                   Squad B has a white center dot); magenta crosshairs mark REGROUP rally points
-//                   and cyan crosshairs mark FALLBACK retreat points.
-//   rows 420..479 : Lanchester strength bars (2 px per strength unit, max 512 px):
-//                   Row 1 = Squad A (P_A), Row 2 = Squad B (P_B), Row 3 = Combined (P_AB), Row 4 = Enemy (P_E),
-//                   with a vertical white line at the engagement threshold P_T (P_E, 2*P_E or P_E/2).
+//                   (green=ATTACK, yellow=REGROUP, blue=FALLBACK, orange=last-stand ATTACK);
+//                   Squad A Marines are 7x7 squares, Squad B Marines are diamonds with a white centre.
+//                   Magenta crosshairs mark REGROUP rally points, cyan crosshairs FALLBACK retreat points.
+//   rows 420..479 : Lanchester strength bars, labelled P_A / P_B / P_AB / P_E with the value in decimal
+//                   on the right. 2 px per strength unit; a bar above 255 is drawn full with a white
+//                   4 px end cap. The vertical line is the engagement threshold P_T (P_E, 2*P_E or
+//                   P_E/2): white, or magenta at the right end when P_T is beyond the scale.
 import sc2fpga_pkg::*;
 module vga_render (
   input  logic          clk,
@@ -58,7 +60,13 @@ module vga_render (
   assign pb_w  = (p_b  > 12'd255) ? 10'd512 : {1'b0, p_b[7:0],  1'b0};
   assign pab_w = (p_ab > 12'd255) ? 10'd512 : {1'b0, p_ab[7:0], 1'b0};
   assign pe_w  = (p_e  > 12'd255) ? 10'd512 : {1'b0, p_e[7:0],  1'b0};
-  assign pt_w  = (p_t  > 12'd255) ? 10'd512 : {1'b0, p_t[7:0],  1'b0};
+  // threshold marker: 2 px wide at bx = pt_w, pt_w+1; clamp so it stays inside the 512 px bar
+  logic pt_sat;
+  assign pt_sat = (p_t > 12'd254);
+  assign pt_w   = pt_sat ? 10'd510 : {1'b0, p_t[7:0], 1'b0};
+  logic pa_sat, pb_sat, pab_sat, pe_sat;
+  assign pa_sat = (p_a > 12'd255); assign pb_sat = (p_b > 12'd255);
+  assign pab_sat = (p_ab > 12'd255); assign pe_sat = (p_e > 12'd255);
 
   // ---------- per-line constants ----------
   logic signed [12:0] l_dx [MAX_UNITS], l_dy [MAX_UNITS];
@@ -101,32 +109,22 @@ module vga_render (
     if (y < 10'd24) begin
       hud_en_c  = 1'b1;
       hud_col_c = error ? 12'hF00 : (policy ? 12'hF80 : 12'h0CC);
-      if (y >= 10'd4 && y <= 10'd19) begin
-        if (x >= 10'd340 && x < 10'd385)      hud_col_c = key_roach ? 12'hF33 : 12'h2F4;
-        else if (x >= 10'd395 && x < 10'd440) hud_col_c = cautious ? 12'h38F : reckless ? 12'hF22 : 12'h888;
-        else if (x >= 10'd460 && x < 10'd505) hud_col_c = col_a;
-        else if (x >= 10'd515 && x < 10'd560) hud_col_c = col_b;
-        else if (x >= 10'd575 && x < 10'd625) hud_col_c = regroup_en ? 12'h0F0 : 12'h333;
-      end
     end else if (y >= 10'd420) begin
       hud_en_c  = 1'b1;
       hud_col_c = (y <= 10'd421) ? 12'h556 : 12'h112;
-      // Left-side color tags for each bar
-      if (x >= 10'd20 && x < 10'd52) begin
-        if (y >= 10'd426 && y <= 10'd435)      hud_col_c = col_a;
-        else if (y >= 10'd439 && y <= 10'd448) hud_col_c = col_b;
-        else if (y >= 10'd452 && y <= 10'd461) hud_col_c = 12'h4FF;
-        else if (y >= 10'd465 && y <= 10'd474) hud_col_c = 12'hF33;
-      end
       // Strength bars
       if (x >= 10'd64 && x < 10'd576) begin
         if (y >= 10'd426 && y <= 10'd435)      hud_col_c = (bx < pa_w)  ? col_a : 12'h223;
         else if (y >= 10'd439 && y <= 10'd448) hud_col_c = (bx < pb_w)  ? col_b : 12'h223;
         else if (y >= 10'd452 && y <= 10'd461) hud_col_c = (bx < pab_w) ? ((p_ab >= p_t) ? 12'h4FF : 12'h278) : 12'h223;
         else if (y >= 10'd465 && y <= 10'd474) hud_col_c = (bx < pe_w)  ? 12'hF33 : 12'h223;
-        // White engagement-threshold marker across all 4 bars
-        if (y >= 10'd424 && y <= 10'd476 && (bx == pt_w || bx == pt_w + 10'd1))
+        // saturated bars: white end cap on the last 4 px
+        if (bx >= 10'd508 && ((y >= 10'd426 && y <= 10'd435 && pa_sat) || (y >= 10'd439 && y <= 10'd448 && pb_sat) ||
+                              (y >= 10'd452 && y <= 10'd461 && pab_sat) || (y >= 10'd465 && y <= 10'd474 && pe_sat)))
           hud_col_c = 12'hFFF;
+        // engagement-threshold marker across all 4 bars (magenta when beyond the scale)
+        if (y >= 10'd424 && y <= 10'd476 && (bx == pt_w || bx == pt_w + 10'd1))
+          hud_col_c = pt_sat ? 12'hF0F : 12'hFFF;
       end
     end
   end
@@ -147,7 +145,12 @@ module vga_render (
       logic signed [12:0] dfx, dfy, dex, dey;
       dfx = mx - $signed({2'b0, f_x[k]});  dfy = my - $signed({2'b0, f_y[k]});
       dex = mx - $signed({2'b0, e_x[k]});  dey = my - $signed({2'b0, e_y[k]});
-      fhit[k]  <= (k < n_f) && dfx >= -3 && dfx <= 3 && dfy >= -3 && dfy <= 3;
+      // Squad B (V2): diamond |dx|+|dy| <= 4; otherwise a 7x7 square
+      if (v2_mode && f_squad[k])
+        fhit[k] <= (k < n_f) && dfx >= -4 && dfx <= 4 && dfy >= -4 && dfy <= 4 &&
+                   ((dfx < 0 ? -dfx : dfx) + (dfy < 0 ? -dfy : dfy) <= 13'sd4);
+      else
+        fhit[k] <= (k < n_f) && dfx >= -3 && dfx <= 3 && dfy >= -3 && dfy <= 3;
       fctr[k]  <= (k < n_f) && dfx >= -1 && dfx <= 1 && dfy >= -1 && dfy <= 1;
       ering[k] <= (k < n_e) && dex >= -7 && dex <= 7 && dey >= -7 && dey <= 7 &&
                   !(dex >= -5 && dex <= 5 && dey >= -5 && dey <= 5);
@@ -225,6 +228,12 @@ module vga_render (
     d_hud_en <= c_hud_en; d_hud_col <= c_hud_col; d_rally <= c_rally; d_retreat <= c_retreat;
   end
 
+  // ---------- text overlay (4-clock latency, lines up with the stage D registers) ----------
+  logic tx_on, tx_bg; logic [11:0] tx_fg, tx_bgc;
+  vga_text u_txt (.clk, .x, .y, .policy, .error, .v2_mode, .regroup_en, .state_a, .state_b,
+                  .last_a, .last_b, .cautious, .reckless, .key_roach, .p_a, .p_b, .p_ab, .p_e,
+                  .col_a, .col_b, .t_on(tx_on), .t_bg(tx_bg), .t_fg(tx_fg), .t_bgc(tx_bgc));
+
   // ---------- stage E: compose ----------
   always_ff @(posedge clk) begin
     logic [11:0] c;
@@ -235,6 +244,8 @@ module vga_render (
     if (d_retreat) c = 12'h0FF;
     if (d_rally)  c = 12'hF0F;
     if (d_hud_en) c = d_hud_col;
+    if (tx_bg)    c = tx_bgc;
+    if (tx_on)    c = tx_fg;
     if (!d_vis) c = 12'h000;
     {r, g, b} <= c;
     hsync_n <= d_hs; vsync_n <= d_vs;

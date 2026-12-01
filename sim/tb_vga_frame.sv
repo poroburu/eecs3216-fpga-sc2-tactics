@@ -1,6 +1,7 @@
-// Renders one VGA frame to a PPM image: sends one request through the UART (as tb_sc2fpga does),
-// waits for the reply, then records 640x480 pixels exactly as they appear on VGA_R/G/B.
-// usage: tb +VEC=<one-case .mem> +OUT=<file.ppm>
+// Renders one VGA frame to a PPM image: sends every request in the vector file through the UART
+// (as tb_sc2fpga does, with SW7:0 from the 4pp words), waits for each reply, then records the next
+// 640x480 frame exactly as it appears on VGA_R/G/B. Several cases let V2 frames build FSM state.
+// usage: tb +VEC=<.mem> +OUT=<file.ppm>
 `timescale 1ns/1ps
 module tb_vga_frame;
   localparam int CPB = 8;
@@ -35,11 +36,11 @@ module tb_vga_frame;
     void'($value$plusargs("VEC=%s", VEC)); void'($value$plusargs("OUT=%s", OUT));
     $readmemh(VEC, vec);
     key[0] = 0; repeat (20) @(posedge clk); key[0] = 1; repeat (20) @(posedge clk);
-    for (int a = 0; vec[a][11:8] != 4'h3; a++) begin
-      if (vec[a][11:8] == 4'h4) begin sw[0] = vec[a][0]; repeat (8) @(posedge clk); end
+    for (int a = 0; vec[a] != 12'hfff; a++) begin
+      if (vec[a][11:8] == 4'h4) begin sw[7:0] = vec[a][7:0]; repeat (8) @(posedge clk); end
       if (vec[a][11:8] == 4'h1) send_byte(vec[a][7:0]);
+      if (vec[a][11:8] == 4'h3) begin wait (dut.ctrl == dut.C_REPLY); wait (dut.ctrl == dut.C_IDLE); end
     end
-    wait (dut.ctrl == dut.C_REPLY); wait (dut.ctrl == dut.C_IDLE);
     // wait for the start of a fresh frame, then capture it
     wait (dut.vy == 10'd500); wait (dut.vy == 10'd0 && dut.vx == 10'd0);
     repeat (4) @(posedge clk);

@@ -15,8 +15,9 @@ about board FOCUS or physical target-line evidence.
   - adapter TXD → `GPIO[0]` (header pin 1)
   - adapter RXD → `GPIO[1]` (header pin 2)
   - GND → GND
-- VGA monitor on the DE10-Lite VGA port. **Not yet tried on a real monitor**: only the
-  simulated frame and its 16.8 ms frame period have been checked.
+- VGA monitor on the DE10-Lite VGA port. Checked on a Dell monitor on November 30
+  ([photo](img/vga_board_v2.jpg)). If the left edge (the F of FOCUS) is cut off, run the
+  monitor's **Auto Adjust**: the mostly black picture can fool its auto-position.
 
 ## 10 minutes before
 
@@ -59,6 +60,10 @@ Open [protocol.md](protocol.md) at "The rule" and point at the four-line key def
 tools/demo.sh watch          # visible SC2 window at normal speed; Ctrl-C to stop early
 ```
 
+The game starts with a 3 s countdown (`COUNTDOWN=0` turns it off): the board is already queried,
+so the VGA switches to the live layout, but no orders are issued until "GO". Before that the VGA
+still shows the last decision of the previous run.
+
 - The terminal prints every decision: Roach HP → the FPGA's target list, round-trip time,
   and FPGA clock cycles.
 - On VGA, the banner is cyan. Each Marine has a dimmed line to the Roach it is shooting,
@@ -82,8 +87,20 @@ Real-time games are not repeatable, so the fair comparison uses fixed seeds in s
 tools/demo.sh compare 5      # headless, ~7 s per game, uses the current SW0
 ```
 
-Run it once with `SW0` down and once up. The reference numbers over seeds 1–10 are
-CLOSEST 32.1 and FOCUS 62.4 ([results.md](results.md)). Five games give a smaller sample.
+Run it once with `SW0` down and once up. Step mode is deterministic, so the board should
+reproduce the reference seed for seed: seeds 1–5 score 12 72 37 12 13 (mean 29.2) with CLOSEST
+and 37 92 37 47 37 (mean 50.0) with FOCUS. The reference over seeds 1–10 is CLOSEST 32.1 and
+FOCUS 62.4 ([results.md](results.md)).
+
+This step produces numbers, not something to watch: the games run headless in a few seconds.
+Present the live game (steps 2–3) as the real-time interactive system and this as the
+controlled measurement behind it. To show one matched game, run seed 4 with the window
+(`host/.venv/bin/python host/sc2_demo.py --port win:COM5 --window --seed 4`): CLOSEST scores 12
+and FOCUS 47. It plays far faster than normal speed and looks choppy, because the API client
+draws only the stepped frames; slowing it down does not make it smooth.
+
+A real-time pair (`--realtime --seed 4`, `SW0` down then up) is not repeatable and has not been
+measured; run it yourselves before showing it.
 
 ### 5. Verification, resources, and the dry run (1 min)
 
@@ -96,7 +113,11 @@ elements, +4.092 ns setup slack at 50 MHz.
 
 `SW8` up makes the board finish the current decision, show it on VGA/HEX, and **hold the
 reply** until `SW8` goes down. What the host and game do meanwhile follows from the RTL and
-`host/sc2_demo.py`; it has not been observed on the board yet (#15):
+`host/sc2_demo.py`, and was observed on the board on November 30 (#15): a 1.2 s and a 2.5 s
+pause returned the held reply with no error, and longer pauses produced exactly the timeout,
+stale-reply and clean-recovery sequence below (`evidence/board_sw8_pause_*.txt`). Nothing on the
+board shows that it is paused except the frozen VGA/HEX, so check SW8 (second switch from the
+left) first if the board stops answering:
 
 - **Step mode, pause shorter than `--timeout` (5 s):** the host is still waiting for the
   reply, so the game is frozen too. On release the reply arrives and play continues normally.
@@ -120,16 +141,24 @@ To inspect one decision, pause in step mode for less than 5 s, or run with `--ti
 | `check` fails with link errors | Check the three adapter wires and the 3.3 V jumper, then reprogram |
 | Everything on HEX is dark | The board was power-cycled: run `tools/demo.sh program` |
 | SC2 window never opens | `powershell.exe "Get-Process SC2_x64 \| Stop-Process"`, then retry. Headless still works: `host/.venv/bin/python host/sc2_demo.py --port win:COM5` |
+| SC2 window stays black (WSL log warns about hosts) | WSL is in NAT networking mode; `host/sc2fpga/winclient.py` detects this and uses the WSL gateway. If it still hangs, stop `SC2_x64` and retry |
+| Board stops replying, VGA frozen | `SW8` is up (pause). Put it down |
 | No board at all | `tools/demo.sh model 1` runs the same game with the Python reference. Say clearly that this is the software reference, not the FPGA. |
 
 ## Not yet demonstrated
 
-- The target lines on the real monitor. The markers and banner were seen working on November 8.
-- A full game where `SW0` is flipped partway through.
-- Live `KEY0`/`KEY1` edits, the both-keys reset, and the `SW8` pause behaviour described
-  above (#15).
-- The scripted scenarios in real time on the visible client (`tools/demo.sh scenario regroup_wins 1`).
-  In step mode they were run on the board on November 30 and matched the model run for run.
+- A measured real-time CLOSEST vs FOCUS comparison (only step mode is measured).
+
+Checked on the board on November 30 (lab walkthrough): `check` 2496/2496 with all switches
+down; `SW0` flipped to FOCUS partway through a live `watch` game; seed 4 in step mode with the
+visible client scoring 12 (CLOSEST) and 47 (FOCUS), equal to the reference, with loops 0–216
+identical line for line between runs.
+
+Checked on the board on November 30 (second session, labelled bitstream): the V2 frame on a
+real monitor; the `SW8` pause; `regroup_wins` in real time on the visible client; live
+`KEY0`/`KEY1` Marine edits (9 → 16 → 1, board cap respected, 0 link errors,
+`evidence/board_keys_game.txt`); a Roach add with `SW2` up; and the both-keys reset clearing
+`LEDR1` without generating an edit (`evidence/board_keys_reset_probe.txt`).
 
 Checked on the board on November 30: `hw_check` 2496/2496 with `SW0` up; the `lanchester`
 set 1280/1280 with `SW1` up, with `SW3` and with `SW4`; FOCUS games identical to the model;

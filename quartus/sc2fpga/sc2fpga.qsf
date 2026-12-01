@@ -13,6 +13,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/target_select.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/frame_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/hex7seg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vga_timing.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/font_rom.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/vga_text.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vga_render.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sc2fpga_top.sv
 set_global_assignment -name SDC_FILE sc2fpga.sdc

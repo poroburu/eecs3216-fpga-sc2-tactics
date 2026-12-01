@@ -11,7 +11,7 @@ W=${SIMWORK:-/mnt/c/Users/$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r
 mkdir -p "$W"
 rsync -a "$root/rtl/" "$W/rtl/"; rsync -a "$root/sim/" "$W/sim/"
 cd "$W"
-RTL="rtl/sc2fpga_pkg.sv rtl/uart_rx.sv rtl/uart_tx.sv rtl/frame_rx.sv rtl/target_select.sv rtl/lanchester_ctrl.sv rtl/key_ctrl.sv rtl/frame_tx.sv rtl/hex7seg.sv rtl/vga_timing.sv rtl/vga_render.sv rtl/sc2fpga_top.sv"
+RTL="rtl/sc2fpga_pkg.sv rtl/uart_rx.sv rtl/uart_tx.sv rtl/frame_rx.sv rtl/target_select.sv rtl/lanchester_ctrl.sv rtl/key_ctrl.sv rtl/frame_tx.sv rtl/hex7seg.sv rtl/vga_timing.sv rtl/font_rom.sv rtl/vga_text.sv rtl/vga_render.sv rtl/sc2fpga_top.sv"
 "$QUESTA/vlib.exe" work > /dev/null 2>&1 || true
 "$QUESTA/vlog.exe" -sv -quiet $RTL sim/tb_sc2fpga.sv > vlog.log 2>&1 || { cat vlog.log; exit 1; }
 for s in ${*:-directed sc2_trace random lanchester lanchester_keys}; do

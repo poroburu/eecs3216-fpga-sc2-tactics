@@ -8,7 +8,7 @@ import argparse, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from sc2fpga.vectors import (directed, random_cases, trace_cases, write_mem, write_json,
-                             lanchester_directed, lanchester_random, lanchester_keys)
+                             lanchester_directed, lanchester_random, lanchester_keys, frame_v2)
 
 root = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser(); ap.add_argument("--random", type=int, default=1000); a = ap.parse_args()
@@ -21,3 +21,4 @@ sets = {"directed": directed(),
 for name, cs in sets.items():
     write_mem(cs, root / f"sim/vectors/{name}.mem"); write_json(cs, root / f"host/vectors/{name}.jsonl")
     print(f"{name}: {len(cs)} cases")
+write_mem(frame_v2(), root / "sim/vectors/frame_v2.mem")   # tb_vga_frame input (no .jsonl: not a board check)

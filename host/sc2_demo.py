@@ -44,6 +44,10 @@ def parse_args(argv=None):
                     help="UART read timeout in seconds; holding SW8 (pause) longer than this drops frames")
     ap.add_argument("--window", action="store_true", help="use the visible Windows SC2 client (WSL only)")
     ap.add_argument("--realtime", action="store_true", help="play at normal game speed")
+    ap.add_argument("--countdown", type=float, default=0.0,
+                    help="real time only: count down this many seconds before the first orders; the board is "
+                         "queried throughout, so the VGA already shows the live layout during the countdown "
+                         "(with --scenario the countdown runs before the squads are placed)")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
     a = ap.parse_args(argv)
@@ -102,6 +106,7 @@ def make_bot_class():
             self.layout = scen.Layout.load(cfg.scenario) if cfg.scenario else None
             self.plan = None
             self.ready = self.layout is None
+            self.go_at, self.last_tick = None, 0
             self.sc = dict(scenario=self.layout.name if self.layout else None, wave=None, wave_loops=None,
                            together_loop=None, survivors_together=None, survivors_end=None,
                            scenario_score=None, rally_offscreen=0, setup_warnings=[])
@@ -119,6 +124,42 @@ def make_bot_class():
                 self.link.query(Snapshot(self.snap_id, 0, [], [], squads=[]))
             except (LinkError, ValueError) as e:
                 print(f"sync frame failed: {e}")
+                self.link.flush()
+
+        def _countdown(self) -> float:
+            """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
+            cfg = self.cfg
+            if cfg.countdown <= 0 or not cfg.realtime:
+                return 0.0
+            if self.go_at is None:
+                self.go_at = time.perf_counter() + cfg.countdown
+                if cfg.two_squads:
+                    self._sync()   # clears the VGA's picture of the previous run straight away
+            left = self.go_at - time.perf_counter()
+            if left > 0:
+                sec = int(left) + 1
+                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.40), (255, 255, 0), 32)
+                if sec != self.last_tick:
+                    self.last_tick = sec
+                    print(f"--- FPGA takes control in {sec} ---", flush=True)
+            elif self.last_tick:
+                self.last_tick = 0
+                print("--- GO ---", flush=True)
+            return left
+
+        def _show(self, marines):
+            """Display-only query while the squads walk into place: the VGA follows the live layout, but
+            the reply is not applied. The sync frame at the end of setup clears the FSM state it built."""
+            marines = sorted(marines, key=lambda u: u.tag)
+            enemies = sorted(self.enemy_units, key=lambda u: u.tag)
+            if not marines or not enemies:
+                return
+            reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
+            self.snap_id = (self.snap_id + 1) & 0xFF
+            squads = [self.squads.squad_of.get(m.tag, 0) for m in marines]
+            try:
+                self.link.query(build_frame(self.snap_id, reach, marines, enemies, squads).snapshot)
+            except (LinkError, ValueError):
                 self.link.flush()
 
         async def _setup(self):
@@ -143,6 +184,7 @@ def make_bot_class():
                 for m in far:
                     if m.is_idle:
                         m.move(Point2(self.plan.target[m.tag]))
+                self._show(kept)
                 return
             self._sync()
             self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
@@ -177,6 +219,10 @@ def make_bot_class():
         async def on_step(self, iteration: int):
             cfg = self.cfg
             if not self.ready:
+                # Scenario: count down before the squads are placed. Once placed, Squad A stands within
+                # firing range and idle units fight on their own, so a countdown after setup is not a pause.
+                if self.layout is not None and self.plan is None and self._countdown() > 0:
+                    return
                 await self._setup()
                 return
             if self.layout is not None and self.sc["wave"] is None:
@@ -209,6 +255,9 @@ def make_bot_class():
                     m.move(Point2(pt))
                 return
 
+            # Scenarios count down before setup (see above); plain games count down here, querying the board.
+            hold = self._countdown() if self.layout is None else 0.0
+
             reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
             self.snap_id = (self.snap_id + 1) & 0xFF
             fr = build_frame(self.snap_id, reach, marines, enemies, squads)
@@ -236,6 +285,8 @@ def make_bot_class():
                 for sq_state, rally in ((reply.state_a, reply.rally_a), (reply.state_b, reply.rally_b)):
                     if sq_state in (SQ_REGROUP, SQ_FALLBACK) and not scen.in_view((rally[0] / 16, rally[1] / 16)):
                         self.sc["rally_offscreen"] += 1
+            if hold > 0:
+                return   # countdown: the VGA shows this decision, but no orders are issued yet
             orders = plan_orders(reply, fr, self.prev)
             for o in orders:
                 if o.kind == "attack":

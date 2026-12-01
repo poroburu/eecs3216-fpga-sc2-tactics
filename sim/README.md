@@ -23,10 +23,14 @@ export PATH=~/.local/sc2fpga-sim/bin:$PATH
 It needs the Questa Starter licence listed in the Windows user variable `SALT_LICENSE_SERVER`
 (see [results](../docs/results.md)).
 
-`tb_vga_frame.sv` captures one 640×480 frame from `VGA_R/G/B` into a PPM, and
-`ppm2png.py` converts it to PNG. That is how `docs/img/vga_sim_p*.png` were made.
+`tb_vga_frame.sv` sends every request in a vector file (V1 or V2, with `SW7:0` from the
+`4pp` words), then captures the next 640×480 frame from `VGA_R/G/B` into a PPM;
+`ppm2png.py` converts it to PNG. `sim/run_vga_frame.sh <vectors.mem> <out.png>` does both in
+Questa. `docs/img/vga_sim_p0.png`/`p1.png` come from `frame_p0.mem`/`frame_p1.mem` (V1), and
+`docs/img/vga_sim_v2.png` from `frame_v2.mem` (Squad A attacking, Squad B regrouping), which
+`host/gen_vectors.py` generates.
 
-The vector format is one 12-bit hex word per line: `4pp` sets `SW0`, `1bb` is a request
+The vector format is one 12-bit hex word per line: `4pp` sets `SW7:0`, `1bb` is a request
 byte, `2bb` is an expected reply byte, `300` runs the case, and `fff` ends the file.
 
 ## Host package unit tests

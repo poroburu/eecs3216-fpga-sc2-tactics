@@ -1,0 +1,248 @@
+# DefeatRoaches --two-squads --realtime, 3 episodes, all switches down; operator tapping KEY0/KEY1 rapidly (Marines)
+loop    42 snap   2 CLOSEST marines  9 roach hp [145 145 145 145] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  38.8 ms  fpga 38 cyc  orders 9
+loop    50 snap   3 CLOSEST marines  9 roach hp [145 145 145 145] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  29.7 ms  fpga 38 cyc  orders 0
+loop    58 snap   4 CLOSEST marines  9 roach hp [145 145 145 145] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  28.6 ms  fpga 38 cyc  orders 0
+loop    66 snap   5 CLOSEST marines  9 roach hp [145 145 145 145] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  21.3 ms  fpga 38 cyc  orders 0
+loop    74 snap   6 CLOSEST marines  9 roach hp [145 145 145 145] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  33.0 ms  fpga 38 cyc  orders 0
+loop    82 snap   7 CLOSEST marines  9 roach hp [145 145 145 140] -> [3 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  28.2 ms  fpga 38 cyc  orders 0
+loop    90  KEY1: remove 1 Marine
+loop    90 snap   8 CLOSEST marines  9 roach hp [145 140 145 125] -> [0 1 0 1 0 1 2 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  19.3 ms  fpga 38 cyc  orders 4
+loop    98 snap   9 CLOSEST marines  7 roach hp [140 125 140 120] -> [1 1 1 1 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (  9) AB: 49 vs E:  64 tog=0  rtt  29.1 ms  fpga 30 cyc  orders 2
+loop   106 snap  10 CLOSEST marines  7 roach hp [140 115 140 120] -> [1 1 1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (  9) AB: 49 vs E:  64 tog=0  rtt  21.8 ms  fpga 30 cyc  orders 1
+loop   114 snap  11 CLOSEST marines  7 roach hp [135 100 140 115] -> [1 1 1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (  9) AB: 49 vs E:  64 tog=0  rtt  20.8 ms  fpga 30 cyc  orders 0
+loop   122 snap  12 CLOSEST marines  7 roach hp [135 80 140 115] -> [1 1 1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (  9) AB: 49 vs E:  64 tog=0  rtt  21.5 ms  fpga 30 cyc  orders 0
+loop   130  KEY1: remove 1 Marine
+loop   130 snap  13 CLOSEST marines  7 roach hp [130 75 140 110] -> [1 1 1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (  9) AB: 49 vs E:  64 tog=0  rtt  38.8 ms  fpga 30 cyc  orders 0
+loop   138  KEY1: remove 1 Marine
+loop   138 snap  14 CLOSEST marines  6 roach hp [125 55 140 111] -> [1 1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    (  9) AB: 36 vs E:  64 tog=0  rtt  25.9 ms  fpga 26 cyc  orders 0
+loop   146 snap  15 CLOSEST marines  5 roach hp [125 55 140 106] -> [1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    (  4) AB: 25 vs E:  64 tog=0  rtt  24.2 ms  fpga 22 cyc  orders 0
+loop   154  KEY1: remove 1 Marine
+loop   154 snap  16 CLOSEST marines  5 roach hp [120 41 141 106] -> [1 0 1 1 3]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    (  4) AB: 25 vs E:  64 tog=0  rtt  21.7 ms  fpga 22 cyc  orders 0
+loop   162  KEY1: remove 1 Marine
+loop   162 snap  17 CLOSEST marines  2 roach hp [121 36 141 101] -> [1 1]  SW1=0 TUNED    A:ATTACK    (  4) B:ATTACK    (  0) AB:  4 vs E:  64 tog=0  rtt  26.9 ms  fpga 10 cyc  orders 0
+loop   170  KEY1: remove 0 Marines
+loop   170 snap  18 CLOSEST marines  1 roach hp [121 36 141 101] -> [1]  SW1=0 TUNED    A:ATTACK    (  1) B:ATTACK    (  0) AB:  1 vs E:  64 tog=0  rtt  24.2 ms  fpga 6 cyc  orders 0
+loop   178  KEY1: remove 0 Marines
+loop   178 snap  19 CLOSEST marines  1 roach hp [121 31 141 101] -> [1]  SW1=0 TUNED    A:ATTACK    (  1) B:ATTACK    (  0) AB:  1 vs E:  64 tog=0  rtt  25.5 ms  fpga 6 cyc  orders 0
+loop   186 snap  20 CLOSEST marines  1 roach hp [121 31 141 101] -> [2]  SW1=0 TUNED    A:ATTACK    (  1) B:ATTACK    (  0) AB:  1 vs E:  64 tog=0  rtt  20.9 ms  fpga 6 cyc  orders 1
+EPISODE {"episode": 0, "seed": 1, "port": "win:COM5", "policy": "CLOSEST", "score": -8, "game_loops": 186, "decisions": 19, "orders": 17, "link_errors": 0, "truncated_steps": 0, "unit_edits": 5, "rtt_ms_median": 25.5, "fpga_cycles_max": 38, "wall_s": 18.4, "result": "Result.Defeat"}
+loop    42  KEY0: add 1 Marine
+loop    42 snap   2 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  21.9 ms  fpga 38 cyc  orders 9
+loop    50  KEY0: add 2 Marines
+loop    50 snap   3 CLOSEST marines 10 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 25) B:ATTACK    ( 25) AB:100 vs E:  64 tog=0  rtt  30.0 ms  fpga 42 cyc  orders 1
+loop    58  KEY0: add 1 Marine
+loop    58 snap   4 CLOSEST marines 12 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  64 tog=0  rtt  21.5 ms  fpga 50 cyc  orders 2
+loop    66  KEY0: add 2 Marines
+loop    66 snap   5 CLOSEST marines 13 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0 1]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 36) AB:169 vs E:  64 tog=0  rtt  29.8 ms  fpga 54 cyc  orders 1
+loop    74  KEY0: add 1 Marine
+loop    74 snap   6 CLOSEST marines 15 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0 1 0 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 49) AB:225 vs E:  64 tog=1  rtt  25.7 ms  fpga 62 cyc  orders 2
+loop    82  KEY0: add 0 Marines
+loop    82 snap   7 CLOSEST marines 16 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0 1 0 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  26.4 ms  fpga 66 cyc  orders 1
+loop    90  KEY0: add 0 Marines
+loop    90 snap   8 CLOSEST marines 16 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0 1 0 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  23.9 ms  fpga 66 cyc  orders 0
+loop    98  KEY0: add 0 Marines
+loop    98 snap   9 CLOSEST marines 16 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 1 0 0 1 0 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  33.4 ms  fpga 66 cyc  orders 0
+loop   106  KEY0: add 0 Marines
+loop   106 snap  10 CLOSEST marines 16 roach hp [135 140 140 130] -> [2 1 2 1 3 1 3 1 3 1 0 0 1 0 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  32.1 ms  fpga 66 cyc  orders 1
+loop   114  KEY0: add 0 Marines
+loop   114 snap  11 CLOSEST marines 16 roach hp [135 120 140 125] -> [1 1 2 1 3 1 3 1 3 1 1 1 1 1 2 1]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  26.4 ms  fpga 66 cyc  orders 5
+loop   122  KEY0: add 1 Marine
+loop   122 snap  12 CLOSEST marines 15 roach hp [135 85 125 115] -> [1 2 1 3 1 3 1 3 1 1 1 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 49) AB:225 vs E:  64 tog=1  rtt  27.2 ms  fpga 62 cyc  orders 1
+loop   130 snap  13 CLOSEST marines 16 roach hp [135 65 120 110] -> [1 1 2 1 3 1 3 1 3 1 1 1 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  31.7 ms  fpga 66 cyc  orders 1
+loop   138  KEY1: remove 1 Marine
+loop   138 snap  14 CLOSEST marines 16 roach hp [135 25 120 100] -> [1 1 2 1 3 1 3 1 3 1 1 1 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  26.3 ms  fpga 66 cyc  orders 0
+loop   146  KEY1: remove 1 Marine
+loop   146 snap  15 CLOSEST marines 15 roach hp [135 115 90] -> [0 0 0 2 0 2 0 2 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 49) AB:225 vs E:  36 tog=1  rtt  36.2 ms  fpga 47 cyc  orders 12
+loop   154  KEY1: remove 1 Marine
+loop   154 snap  16 CLOSEST marines 13 roach hp [110 115 85] -> [0 2 0 2 0 2 0 0 1 0 0 1 0]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 36) AB:169 vs E:  36 tog=1  rtt  24.0 ms  fpga 41 cyc  orders 2
+loop   162  KEY1: remove 2 Marines
+loop   162 snap  17 CLOSEST marines 12 roach hp [90 106 76] -> [2 0 2 0 2 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  36 tog=1  rtt  34.0 ms  fpga 38 cyc  orders 2
+loop   170  KEY1: remove 2 Marines
+loop   170 snap  18 CLOSEST marines 10 roach hp [71 106 66] -> [2 0 2 0 1 1 0 1 1 0]  SW1=0 TUNED    A:ATTACK    ( 25) B:ATTACK    ( 25) AB:100 vs E:  36 tog=1  rtt  22.6 ms  fpga 32 cyc  orders 4
+loop   178  KEY1: remove 1 Marine
+loop   178 snap  19 CLOSEST marines  8 roach hp [71 86 66] -> [2 0 1 1 0 1 2 0]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 16) AB: 64 vs E:  36 tog=1  rtt  25.9 ms  fpga 26 cyc  orders 1
+EPISODE {"episode": 1, "seed": 2, "port": "win:COM5", "policy": "CLOSEST", "score": 1, "game_loops": 178, "decisions": 18, "orders": 45, "link_errors": 0, "truncated_steps": 0, "unit_edits": 16, "rtt_ms_median": 26.4, "fpga_cycles_max": 66, "wall_s": 17.5, "result": "Result.Defeat"}
+loop    42 snap   2 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  23.7 ms  fpga 38 cyc  orders 9
+loop    50 snap   3 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  26.7 ms  fpga 38 cyc  orders 0
+loop    58 snap   4 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  25.9 ms  fpga 38 cyc  orders 0
+loop    66 snap   5 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  29.7 ms  fpga 38 cyc  orders 0
+loop    74  KEY0: add 1 Marine
+loop    74 snap   6 CLOSEST marines  9 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    ( 25) AB: 81 vs E:  64 tog=0  rtt  23.1 ms  fpga 38 cyc  orders 0
+loop    82 snap   7 CLOSEST marines 10 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 0]  SW1=0 TUNED    A:ATTACK    ( 25) B:ATTACK    ( 25) AB:100 vs E:  64 tog=0  rtt  33.8 ms  fpga 42 cyc  orders 1
+loop    90  KEY0: add 1 Marine
+loop    90 snap   8 CLOSEST marines 10 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 0]  SW1=0 TUNED    A:ATTACK    ( 25) B:ATTACK    ( 25) AB:100 vs E:  64 tog=0  rtt  22.0 ms  fpga 42 cyc  orders 0
+loop    98 snap   9 CLOSEST marines 11 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  32.0 ms  fpga 46 cyc  orders 1
+loop   106 snap  10 CLOSEST marines 11 roach hp [145 145 145 145] -> [2 1 3 1 3 1 3 1 3 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  24.1 ms  fpga 46 cyc  orders 0
+loop   114 snap  11 CLOSEST marines 11 roach hp [145 145 140 140] -> [2 1 3 1 3 1 3 1 3 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  28.9 ms  fpga 46 cyc  orders 0
+loop   122 snap  12 CLOSEST marines 11 roach hp [140 135 140 125] -> [0 1 3 1 3 1 3 1 3 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  32.7 ms  fpga 46 cyc  orders 3
+loop   130  KEY0: add 1 Marine
+loop   130 snap  13 CLOSEST marines 11 roach hp [135 125 140 115] -> [0 1 3 1 3 1 3 1 3 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  31.0 ms  fpga 46 cyc  orders 0
+loop   138 snap  14 CLOSEST marines 12 roach hp [135 110 140 105] -> [0 1 3 1 3 1 3 1 3 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  64 tog=1  rtt  24.5 ms  fpga 50 cyc  orders 1
+loop   146 snap  15 CLOSEST marines 12 roach hp [130 85 140 90] -> [0 1 3 1 3 1 3 1 3 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  64 tog=1  rtt  31.8 ms  fpga 50 cyc  orders 0
+loop   154  KEY0: add 1 Marine
+loop   154 snap  16 CLOSEST marines 12 roach hp [130 65 140 85] -> [0 1 3 1 3 1 3 1 3 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  64 tog=1  rtt  34.5 ms  fpga 50 cyc  orders 0
+loop   162 snap  17 CLOSEST marines 12 roach hp [125 50 140 70] -> [0 1 1 3 1 3 1 3 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  64 tog=1  rtt  23.8 ms  fpga 50 cyc  orders 1
+loop   170 snap  18 CLOSEST marines 11 roach hp [125 20 141 65] -> [1 1 3 1 3 1 3 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  32.7 ms  fpga 46 cyc  orders 0
+loop   178  KEY0: add 1 Marine
+loop   178 snap  19 CLOSEST marines 11 roach hp [126 6 141 56] -> [1 1 3 1 3 1 3 1 1 1 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 25) AB:121 vs E:  64 tog=1  rtt  29.9 ms  fpga 46 cyc  orders 0
+loop   186  KEY0: add 2 Marines
+loop   186 snap  20 CLOSEST marines 12 roach hp [106 141 51] -> [0 0 0 2 0 2 0 2 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    ( 36) AB:144 vs E:  36 tog=1  rtt  31.8 ms  fpga 38 cyc  orders 9
+loop   194  KEY0: add 2 Marines
+loop   194 snap  21 CLOSEST marines 14 roach hp [81 141 36] -> [0 0 2 0 2 0 2 0 2 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 49) AB:196 vs E:  36 tog=1  rtt  29.4 ms  fpga 44 cyc  orders 2
+loop   202  KEY0: add 0 Marines
+loop   202 snap  22 CLOSEST marines 16 roach hp [56 141 31] -> [0 0 2 0 2 0 2 0 2 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  30.7 ms  fpga 50 cyc  orders 2
+loop   210  KEY0: add 0 Marines
+loop   210 snap  23 CLOSEST marines 16 roach hp [21 141 11] -> [0 0 2 0 2 0 2 0 2 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  34.2 ms  fpga 50 cyc  orders 0
+loop   218  KEY0: add 0 Marines
+loop   218 snap  24 CLOSEST marines 16 roach hp [141 1] -> [0 0 1 1 1 0 1 0 1 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  16 tog=1  rtt  26.2 ms  fpga 34 cyc  orders 12
+loop   226  KEY0: add 1 Marine
+loop   226 snap  25 CLOSEST marines 15 roach hp [101] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 49) AB:225 vs E:   4 tog=1  rtt  31.6 ms  fpga 17 cyc  orders 5
+loop   234  KEY0: add 0 Marines
+loop   234 snap  26 CLOSEST marines 16 roach hp [62] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:   4 tog=1  rtt  27.2 ms  fpga 18 cyc  orders 1
+loop   242  KEY0: add 0 Marines
+loop   242 snap  27 CLOSEST marines 16 roach hp [22] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:   4 tog=1  rtt  37.0 ms  fpga 18 cyc  orders 0
+loop   282  KEY0: add 0 Marines
+loop   282 snap  28 CLOSEST marines 21 roach hp [145 145 145 145] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  34.0 ms  fpga 66 cyc  orders 21
+loop   290  KEY0: add 0 Marines
+loop   290 snap  29 CLOSEST marines 21 roach hp [145 145 145 145] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  33.3 ms  fpga 66 cyc  orders 0
+loop   298  KEY0: add 0 Marines
+loop   298 snap  30 CLOSEST marines 21 roach hp [145 145 145 145] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  33.1 ms  fpga 66 cyc  orders 0
+loop   306  KEY0: add 0 Marines
+loop   306 snap  31 CLOSEST marines 21 roach hp [145 145 145 145] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  31.0 ms  fpga 66 cyc  orders 0
+loop   314  KEY0: add 0 Marines
+loop   314 snap  32 CLOSEST marines 21 roach hp [145 145 145 145] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  30.6 ms  fpga 66 cyc  orders 0
+loop   322  KEY0: add 0 Marines
+loop   322 snap  33 CLOSEST marines 21 roach hp [145 145 145 140] -> [3 1 1 1 3 1 1 3 1 3 1 1 3 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  33.9 ms  fpga 66 cyc  orders 0
+loop   330  KEY0: add 0 Marines
+loop   330 snap  34 CLOSEST marines 21 roach hp [145 135 145 120] -> [2 1 1 1 3 1 1 2 1 2 1 1 2 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  30.4 ms  fpga 66 cyc  orders 4
+loop   338  KEY0: add 0 Marines
+loop   338 snap  35 CLOSEST marines 21 roach hp [145 120 135 120] -> [2 1 1 1 3 1 1 0 1 0 1 1 2 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  31.8 ms  fpga 66 cyc  orders 2
+loop   346  KEY0: add 0 Marines
+loop   346 snap  36 CLOSEST marines 21 roach hp [140 90 135 100] -> [2 1 1 1 3 1 1 0 1 0 1 1 2 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  34.4 ms  fpga 66 cyc  orders 0
+loop   354  KEY0: add 0 Marines
+loop   354 snap  37 CLOSEST marines 21 roach hp [135 80 130 85] -> [2 1 1 1 3 1 1 0 0 0 1 1 2 1 1 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  32.7 ms  fpga 66 cyc  orders 1
+loop   362  KEY0: add 0 Marines
+loop   362 snap  38 CLOSEST marines 21 roach hp [120 40 130 75] -> [2 1 1 1 3 1 1 0 0 0 1 1 2 1 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  38.1 ms  fpga 66 cyc  orders 1
+loop   370  KEY0: add 0 Marines
+loop   370 snap  39 CLOSEST marines 20 roach hp [120 25 125 60] -> [2 1 1 1 3 1 1 0 0 0 1 1 1 0 3 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  38.2 ms  fpga 66 cyc  orders 0
+loop   378  KEY0: add 0 Marines
+loop   378 snap  40 CLOSEST marines 20 roach hp [105 120 50] -> [0 0 0 0 1 0 0 0 0 0 0 0 0 0 2 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  38.0 ms  fpga 50 cyc  orders 12
+loop   386  KEY0: add 0 Marines
+loop   386 snap  41 CLOSEST marines 20 roach hp [85 120 36] -> [0 0 0 0 1 0 0 0 0 0 0 0 0 0 2 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  31.4 ms  fpga 50 cyc  orders 0
+loop   394  KEY0: add 0 Marines
+loop   394 snap  42 CLOSEST marines 20 roach hp [40 116 26] -> [0 0 0 0 1 0 0 0 0 0 0 0 0 0 2 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  35.0 ms  fpga 50 cyc  orders 0
+loop   402  KEY0: add 0 Marines
+loop   402 snap  43 CLOSEST marines 20 roach hp [11 111 11] -> [0 0 0 0 1 0 0 0 0 0 0 0 0 0 2 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  35.2 ms  fpga 50 cyc  orders 0
+loop   410  KEY0: add 0 Marines
+loop   410 snap  44 CLOSEST marines 19 roach hp [101 6] -> [1 0 0 0 1 0 0 0 0 0 0 0 0 0 1 0]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  16 tog=1  rtt  34.5 ms  fpga 34 cyc  orders 16
+loop   418  KEY0: add 0 Marines
+loop   418 snap  45 CLOSEST marines 19 roach hp [61] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:   4 tog=1  rtt  35.0 ms  fpga 18 cyc  orders 5
+loop   426  KEY0: add 0 Marines
+loop   426 snap  46 CLOSEST marines 19 roach hp [26] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:   4 tog=1  rtt  28.7 ms  fpga 18 cyc  orders 0
+loop   466  KEY0: add 0 Marines
+loop   466 snap  47 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  32.2 ms  fpga 66 cyc  orders 24
+loop   474  KEY0: add 0 Marines
+loop   474 snap  48 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  27.8 ms  fpga 66 cyc  orders 0
+loop   482  KEY0: add 0 Marines
+loop   482 snap  49 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  29.8 ms  fpga 66 cyc  orders 0
+loop   490  KEY0: add 0 Marines
+loop   490 snap  50 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  35.8 ms  fpga 66 cyc  orders 0
+loop   498  KEY0: add 0 Marines
+loop   498 snap  51 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  33.5 ms  fpga 66 cyc  orders 0
+loop   506  KEY0: add 0 Marines
+loop   506 snap  52 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  36.7 ms  fpga 66 cyc  orders 0
+loop   514  KEY0: add 0 Marines
+loop   514 snap  53 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  28.4 ms  fpga 66 cyc  orders 0
+loop   522  KEY0: add 0 Marines
+loop   522 snap  54 CLOSEST marines 24 roach hp [145 145 145 145] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  34.5 ms  fpga 66 cyc  orders 0
+loop   530  KEY0: add 0 Marines
+loop   530 snap  55 CLOSEST marines 24 roach hp [145 130 145 140] -> [3 1 3 1 3 1 1 3 3 3 1 1 1 1 3 1]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  34.5 ms  fpga 66 cyc  orders 0
+loop   538  KEY0: add 0 Marines
+loop   538 snap  56 CLOSEST marines 24 roach hp [145 100 145 115] -> [3 0 2 1 2 0 0 3 3 3 0 0 0 0 3 0]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  30.8 ms  fpga 66 cyc  orders 11
+loop   546  KEY0: add 0 Marines
+loop   546 snap  57 CLOSEST marines 23 roach hp [125 85 140 105] -> [3 0 2 1 2 0 3 2 3 0 0 0 0 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  39.7 ms  fpga 66 cyc  orders 2
+loop   554  KEY0: add 0 Marines
+loop   554 snap  58 CLOSEST marines 23 roach hp [110 80 130 85] -> [3 0 2 1 2 0 3 2 3 0 0 0 2 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  39.5 ms  fpga 66 cyc  orders 1
+loop   562  KEY0: add 0 Marines
+loop   562 snap  59 CLOSEST marines 23 roach hp [85 65 125 65] -> [3 0 2 1 2 0 3 2 3 0 0 0 2 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=1  rtt  36.8 ms  fpga 66 cyc  orders 0
+loop   570  KEY0: add 0 Marines
+loop   570 snap  60 CLOSEST marines 23 roach hp [70 60 105 45] -> [3 0 2 1 2 0 3 2 3 0 0 0 2 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  32.9 ms  fpga 66 cyc  orders 0
+loop   578  KEY0: add 0 Marines
+loop   578 snap  61 CLOSEST marines 22 roach hp [50 40 100 20] -> [3 0 2 1 2 0 3 2 3 0 0 0 2 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  30.3 ms  fpga 66 cyc  orders 0
+loop   586  KEY0: add 0 Marines
+loop   586 snap  62 CLOSEST marines 22 roach hp [35 40 85 5] -> [3 0 3 1 3 2 3 2 3 0 0 0 2 3 0 3]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  29.8 ms  fpga 66 cyc  orders 3
+loop   594  KEY0: add 0 Marines
+loop   594 snap  63 CLOSEST marines 22 roach hp [20 21 55] -> [2 0 2 1 2 2 2 2 2 0 0 0 2 2 0 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=0  rtt  33.7 ms  fpga 50 cyc  orders 10
+loop   602  KEY0: add 0 Marines
+loop   602 snap  64 CLOSEST marines 22 roach hp [11 6 20] -> [2 0 2 1 2 2 2 2 2 0 0 0 2 2 0 2]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  36 tog=1  rtt  33.2 ms  fpga 50 cyc  orders 0
+loop   642  KEY0: add 0 Marines
+loop   642 snap  65 CLOSEST marines 26 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 3 3 1 1 3 3 1 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  32.2 ms  fpga 66 cyc  orders 26
+loop   650  KEY0: add 0 Marines
+loop   650 snap  66 CLOSEST marines 26 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 3 3 1 1 3 3 1 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  32.5 ms  fpga 66 cyc  orders 0
+loop   658  KEY0: add 0 Marines
+loop   658 snap  67 CLOSEST marines 26 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 3 3 1 1 3 3 1 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  30.4 ms  fpga 66 cyc  orders 0
+loop   666  KEY0: add 0 Marines
+loop   666 snap  68 CLOSEST marines 26 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 3 3 1 1 3 3 1 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  35.6 ms  fpga 66 cyc  orders 0
+loop   674  KEY0: add 0 Marines
+loop   674 snap  69 CLOSEST marines 26 roach hp [145 135 145 145] -> [1 1 1 3 3 1 3 3 3 1 1 3 3 1 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  35.6 ms  fpga 66 cyc  orders 0
+loop   682  KEY0: add 0 Marines
+loop   682 snap  70 CLOSEST marines 26 roach hp [145 120 145 120] -> [2 1 1 3 3 2 3 3 3 1 1 3 3 2 3 3]  SW1=0 TUNED    A:ATTACK    ( 49) B:ATTACK    ( 81) AB:256 vs E:  64 tog=0  rtt  34.5 ms  fpga 66 cyc  orders 5
+loop   690  KEY0: add 0 Marines
+loop   690 snap  71 CLOSEST marines 25 roach hp [145 110 130 100] -> [2 2 3 3 2 3 3 3 1 1 3 3 2 3 3 3]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  25.0 ms  fpga 66 cyc  orders 1
+loop   698  KEY0: add 0 Marines
+loop   698 snap  72 CLOSEST marines 25 roach hp [145 100 120 70] -> [2 1 3 3 2 3 3 3 1 1 3 3 2 3 3 3]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  38.5 ms  fpga 66 cyc  orders 1
+loop   706  KEY0: add 0 Marines
+loop   706 snap  73 CLOSEST marines 25 roach hp [145 85 105 50] -> [2 1 3 3 2 3 3 3 1 1 3 3 2 3 3 3]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  34.8 ms  fpga 66 cyc  orders 0
+loop   714 snap  74 CLOSEST marines 25 roach hp [145 70 90 0] -> [2 1 3 3 2 3 3 3 1 1 3 3 2 3 3 3]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  29.3 ms  fpga 66 cyc  orders 0
+loop   722 snap  75 CLOSEST marines 24 roach hp [145 45 60] -> [2 1 2 2 2 2 2 2 1 1 2 2 2 2 2 2]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  36 tog=0  rtt  36.3 ms  fpga 50 cyc  orders 13
+loop   730 snap  76 CLOSEST marines 24 roach hp [145 41 20] -> [0 1 2 2 1 2 2 2 1 1 2 2 2 2 2 2]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  36 tog=0  rtt  38.1 ms  fpga 50 cyc  orders 2
+loop   738 snap  77 CLOSEST marines 24 roach hp [140 6] -> [0 1 0 0 1 0 0 0 1 1 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  16 tog=0  rtt  33.7 ms  fpga 34 cyc  orders 15
+loop   746 snap  78 CLOSEST marines 24 roach hp [110] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:   4 tog=0  rtt  36.1 ms  fpga 18 cyc  orders 8
+loop   754 snap  79 CLOSEST marines 24 roach hp [50] -> [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:   4 tog=0  rtt  32.3 ms  fpga 18 cyc  orders 0
+loop   794 snap  80 CLOSEST marines 29 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 1 3 3 1 1 1 3 1 1]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  34.4 ms  fpga 66 cyc  orders 29
+loop   802 snap  81 CLOSEST marines 29 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 1 3 3 1 1 1 3 1 1]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  31.2 ms  fpga 66 cyc  orders 0
+loop   810 snap  82 CLOSEST marines 29 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 1 3 3 1 1 1 3 1 1]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  33.5 ms  fpga 66 cyc  orders 0
+loop   818 snap  83 CLOSEST marines 29 roach hp [145 145 145 145] -> [1 1 1 3 3 1 3 1 3 3 1 1 1 3 1 1]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  37.8 ms  fpga 66 cyc  orders 0
+loop   826 snap  84 CLOSEST marines 29 roach hp [145 135 145 140] -> [1 1 1 3 3 1 3 1 3 3 1 1 1 3 1 1]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  31.5 ms  fpga 66 cyc  orders 0
+loop   834  KEY1: remove 1 Marine
+loop   834 snap  85 CLOSEST marines 29 roach hp [145 115 145 115] -> [1 1 0 2 3 1 2 1 2 3 1 1 0 2 0 0]  SW1=0 TUNED    A:ATTACK    (100) B:ATTACK    ( 36) AB:256 vs E:  64 tog=0  rtt  28.3 ms  fpga 66 cyc  orders 14
+loop   842 snap  86 CLOSEST marines 28 roach hp [140 95 140 110] -> [1 0 2 2 1 2 1 2 3 1 1 0 2 0 0 2]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  25.8 ms  fpga 66 cyc  orders 5
+loop   850  KEY1: remove 2 Marines
+loop   850 snap  87 CLOSEST marines 28 roach hp [130 85 105 110] -> [1 0 2 2 1 2 1 2 3 1 1 1 2 1 0 2]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  34.2 ms  fpga 66 cyc  orders 3
+loop   858  KEY1: remove 2 Marines
+loop   858 snap  88 CLOSEST marines 26 roach hp [125 65 85 110] -> [2 2 1 2 1 2 3 1 1 1 2 1 0 2 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  37.0 ms  fpga 66 cyc  orders 2
+loop   866  KEY1: remove 2 Marines
+loop   866 snap  89 CLOSEST marines 24 roach hp [120 55 55 95] -> [2 1 1 2 3 1 1 1 2 1 0 2 2 0 3 0]  SW1=0 TUNED    A:ATTACK    ( 81) B:ATTACK    ( 49) AB:256 vs E:  64 tog=0  rtt  36.9 ms  fpga 66 cyc  orders 0
+loop   874  KEY1: remove 2 Marines
+loop   874 snap  90 CLOSEST marines 20 roach hp [115 30 35 85] -> [2 1 1 1 2 1 0 2 2 0 3 0 3 3 2 0]  SW1=0 TUNED    A:ATTACK    ( 64) B:ATTACK    ( 64) AB:256 vs E:  64 tog=0  rtt  33.3 ms  fpga 66 cyc  orders 2
+loop   882  KEY1: remove 2 Marines
+loop   882 snap  91 CLOSEST marines 18 roach hp [100 26 20 75] -> [2 1 3 1 0 3 2 0 3 0 3 3 2 1 3 2]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  33.0 ms  fpga 66 cyc  orders 3
+loop   890  KEY1: remove 2 Marines
+loop   890 snap  92 CLOSEST marines 16 roach hp [95 11 15 46] -> [2 1 0 3 2 0 3 0 3 3 2 1 3 2 3 1]  SW1=0 TUNED    A:ATTACK    ( 36) B:ATTACK    (100) AB:256 vs E:  64 tog=0  rtt  35.4 ms  fpga 66 cyc  orders 0
+loop   898  KEY1: remove 2 Marines
+loop   898 snap  93 CLOSEST marines 14 roach hp [96 11 1 46] -> [2 1 3 2 3 0 3 3 2 1 3 2 3 1]  SW1=0 TUNED    A:ATTACK    ( 16) B:ATTACK    (100) AB:196 vs E:  64 tog=0  rtt  29.4 ms  fpga 58 cyc  orders 0
+loop   906  KEY1: remove 2 Marines
+loop   906 snap  94 CLOSEST marines 11 roach hp [96 16] -> [0 1 0 1 1 1 0 1 1 1 0]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    ( 64) AB:121 vs E:  16 tog=0  rtt  29.4 ms  fpga 24 cyc  orders 6
+loop   914  KEY1: remove 2 Marines
+loop   914 snap  95 CLOSEST marines  9 roach hp [86 6] -> [0 1 0 1 0 1 1 1 0]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    ( 36) AB: 81 vs E:  16 tog=0  rtt  27.3 ms  fpga 20 cyc  orders 0
+loop   922  KEY1: remove 2 Marines
+loop   922 snap  96 CLOSEST marines  7 roach hp [71] -> [0 0 0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    ( 16) AB: 49 vs E:   4 tog=0  rtt  29.0 ms  fpga 9 cyc  orders 3
+loop   930  KEY1: remove 1 Marine
+loop   930 snap  97 CLOSEST marines  5 roach hp [56] -> [0 0 0 0 0]  SW1=0 TUNED    A:ATTACK    (  9) B:ATTACK    (  4) AB: 25 vs E:   4 tog=0  rtt  23.4 ms  fpga 7 cyc  orders 0
+loop   938  KEY1: remove 2 Marines
+loop   938 snap  98 CLOSEST marines  4 roach hp [51] -> [0 0 0 0]  SW1=0 TUNED    A:ATTACK    (  4) B:ATTACK    (  4) AB: 16 vs E:   4 tog=0  rtt  18.2 ms  fpga 6 cyc  orders 0
+loop   946  KEY1: remove 0 Marines
+loop   946 snap  99 CLOSEST marines  1 roach hp [46] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  18.7 ms  fpga 3 cyc  orders 0
+loop   954  KEY1: remove 0 Marines
+loop   954 snap 100 CLOSEST marines  1 roach hp [42] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  28.3 ms  fpga 3 cyc  orders 0
+loop   962  KEY1: remove 0 Marines
+loop   962 snap 101 CLOSEST marines  1 roach hp [42] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  24.8 ms  fpga 3 cyc  orders 0
+loop   970  KEY1: remove 0 Marines
+loop   970 snap 102 CLOSEST marines  1 roach hp [37] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  22.5 ms  fpga 3 cyc  orders 0
+loop   978  KEY1: remove 0 Marines
+loop   978 snap 103 CLOSEST marines  1 roach hp [32] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  23.1 ms  fpga 3 cyc  orders 0
+loop   986 snap 104 CLOSEST marines  1 roach hp [32] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  19.5 ms  fpga 3 cyc  orders 0
+loop   994 snap 105 CLOSEST marines  1 roach hp [27] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  18.0 ms  fpga 3 cyc  orders 0
+loop  1002 snap 106 CLOSEST marines  1 roach hp [27] -> [0]  SW1=0 TUNED    A:ATTACK    (  0) B:ATTACK    (  1) AB:  1 vs E:   4 tog=0  rtt  19.5 ms  fpga 3 cyc  orders 0
+EPISODE {"episode": 2, "seed": 3, "port": "win:COM5", "policy": "CLOSEST", "score": 151, "game_loops": 1002, "decisions": 105, "orders": 298, "link_errors": 0, "truncated_steps": 64, "unit_edits": 34, "rtt_ms_median": 32.0, "fpga_cycles_max": 66, "wall_s": 55.0, "result": "Result.Defeat"}
+MEAN SCORE 48.0 over 3 episodes (policy CLOSEST)
