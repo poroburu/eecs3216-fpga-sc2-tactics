@@ -2,7 +2,8 @@
 
 This contract is for `quartus/sc2fpga/sc2fpga.qpf` and `host/sc2fpga/`.
 It is incompatible with the earlier [UART diagnostic](diagnostic-protocol.md).
-Neither contract implements the proposed strength guard/tactical-state extension.
+Sections up to [Errors](#errors) describe V1 (targeting only). The two-squad Lanchester
+extension (PR #12) adds V2 frames, described in [V2: two squads](#v2-two-squads-lanchester).
 
 This is the whole specification of what the FPGA computes. Three files implement it
 independently:
@@ -97,7 +98,40 @@ Error rules:
 - An error reply carries the `snap` received so far (0 if none) and `n = 0`.
 - A frame is copied into the working registers only after its checksum and fields pass.
   A bad frame never changes the result shown on HEX or VGA.
-- After an error the parser hunts for the next `A5`. The host waits about 30 ms and
+- After an error the parser hunts for the next `A5` (or `A6`). The host waits about 30 ms and
   flushes its input before sending again.
-- A frame that completes while the FPGA is still computing or replying is dropped,
-  and `LEDR3` (overrun) lights. The host never does this: it always waits for the reply.
+- A frame that completes while the FPGA is still computing, replying or paused (`SW8`) is
+  dropped, and the sticky overrun LED (`LEDR2` since PR #12) lights. The host does this only
+  after a pause outlasts its `--timeout` ([runbook](demo-runbook.md#pausing-with-sw8)).
+
+## V2: two squads (Lanchester)
+
+Same link, checksum and error codes; the sync byte selects the version. Field-by-field
+encoders are in `host/sc2fpga/protocol.py`, the FSM in `rtl/lanchester_ctrl.sv` and its
+reference in `reference.py` (`LanchesterState`).
+
+```
+Request : A6 | snap | nF | nE | reach2_hi | reach2_lo | nF x {x_hi,x_lo,y_hi,y_lo,squad}
+             | nE x {x_hi,x_lo,y_hi,y_lo,hp} | chk                      squad: 0 = A, 1 = B
+Reply   : 5B | snap | status | flags | n | n x target | meta | rally_a(4) | rally_b(4)
+             | p_a(2) | p_b(2) | p_ab(2) | p_e(2) | cycles(2) | chk     (25 + n bytes)
+  flags = {last_b, last_a, ev_op, ev_unit, reckless, cautious, regroup_en, policy}
+          bits 7:4 are 0 in error replies, and the 17 bytes from meta to p_e are 0
+  meta  = {ev_cnt[2:0], together, state_b[1:0], state_a[1:0]}   state: 0 ATTACK, 1 REGROUP, 2 FALLBACK
+  ev_*  = KEY edits since the previous V2 OK reply: ev_unit 0 Marine / 1 Roach,
+          ev_op 0 add / 1 remove, ev_cnt 0 = none, else 1..7 presses (one kind at a time)
+  rally = REGROUP: the other squad's centroid; FALLBACK: the latched retreat point
+```
+
+Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², P_E = 4·M²:
+
+- threshold P_T = P_E (tuned), 2·P_E (`SW3` cautious) or P_E/2 (`SW4` reckless);
+- `together` when both squads exist and their centroids are within 5 map units;
+- ATTACK if the strength in use (P_AB when together, else the squad's own P) is at least
+  P_T, plus 8 when the squad is not already attacking (hysteresis);
+- otherwise REGROUP if apart and the other squad exists, else FALLBACK to a point 6 map
+  units further from the enemy centroid in x and y, latched when FALLBACK starts;
+- after 28 consecutive FALLBACK decisions: ATTACK with `last` set (last stand), kept until
+  a new wave (more Roaches than the previous frame) or reinforcements for that squad;
+- `SW1` down, no Roaches, or an empty squad: ATTACK. A frame with no Roaches also clears
+  the FSM, which is why the host sends one at the start of every two-squad episode.

@@ -24,13 +24,16 @@ about board FOCUS or physical target-line evidence.
 cd <repo>
 tools/demo.sh preflight     # USB-Blaster + 10M50DA, COM5, both SC2 installs, Python env, bitstream
 tools/demo.sh program       # the bitstream is volatile: reprogram after every power-cycle
-tools/demo.sh check         # expect "RESULT PASS 1216/1216" (~20 s)
+tools/demo.sh check         # expect "RESULT PASS 2496/2496" (~40 s)
 ```
 
 `check` is a dry run, not part of the demo. It pushes about 60 frames a second, so the
 VGA and HEX flicker too fast to follow. Keep its last lines on screen to quote in step 5.
 
-Set `SW0` down (CLOSEST), `SW4..1` all down, and press `KEY0` once.
+Set `SW0` down (CLOSEST), `SW4..1` and `SW8` down, then hold `KEY0` and `KEY1` together for
+about a second to reset. A single `KEY0` press no longer resets: it **adds a Marine** (or a
+Roach with `SW2` up) in a V2 game. The full control list is in
+[how-it-works.md](how-it-works.md#board-controls).
 
 If the bitstream is missing, run `tools/demo.sh build` first (about 45 s). If the Python
 environment is missing:
@@ -59,13 +62,14 @@ tools/demo.sh watch          # visible SC2 window at normal speed; Ctrl-C to sto
 - The terminal prints every decision: Roach HP → the FPGA's target list, round-trip time,
   and FPGA clock cycles.
 - On VGA, the banner is cyan. Each Marine has a dimmed line to the Roach it is shooting,
-  and the lines fan out across several Roaches. `LEDR9..4` shows several distinct targets.
-- Use `SW4..1` to pick a Marine; `HEX0` shows its current target.
+  and the lines fan out across several Roaches.
+- `HEX3:0` shows the clock cycles per decision; flip `SW9` up for the debug view
+  (snapshot id, `C`/`F`, status, squad states).
 
 ### 3. Flip SW0 to FOCUS during the game (2.5 min)
 
-- `HEX3` changes `C` → `F` and the banner turns orange.
-- The lines from Marines in range swing onto the weakest Roach, and the `LEDR` bar shrinks.
+- `LEDR3` lights, `HEX3` (debug view) changes `C` → `F`, and the banner turns orange.
+- The lines from Marines in range swing onto the weakest Roach.
 - The terminal's policy column changes to `FOCUS`. No software was touched.
 
 > "Same game, same PC code. The only change is one switch on the FPGA."
@@ -83,10 +87,31 @@ CLOSEST 32.1 and FOCUS 62.4 ([results.md](results.md)). Five games give a smalle
 
 ### 5. Verification, resources, and the dry run (1 min)
 
-Say what the dry run proved: 1,216 frames over the real UART, every byte matching the
-independent reference, in both Verilator and Questa. Then point at the Quartus figures in
-[results.md](results.md): 15,847 LEs, 4,194 registers, 68 embedded 9-bit multiplier
-elements, +4.283 ns setup slack at 50 MHz.
+Say what the dry run proved: 2,496 frames over the real UART, every byte matching the
+independent reference, also in Verilator and Questa. Then point at the Quartus figures in
+[results.md](results.md): 18,416 LEs, 5,788 registers, 88 embedded 9-bit multiplier
+elements, +4.092 ns setup slack at 50 MHz.
+
+## Pausing with SW8
+
+`SW8` up makes the board finish the current decision, show it on VGA/HEX, and **hold the
+reply** until `SW8` goes down. What the host and game do meanwhile follows from the RTL and
+`host/sc2_demo.py`; it has not been observed on the board yet (#15):
+
+- **Step mode, pause shorter than `--timeout` (5 s):** the host is still waiting for the
+  reply, so the game is frozen too. On release the reply arrives and play continues normally.
+- **Step mode, pause longer than `--timeout`:** the host gives up (`LINK ERROR … no orders this
+  step`), flushes its input and lets the game advance 8 loops with no new orders, then sends
+  the next request. The board is still holding the old reply, so it drops each new frame and
+  sets the sticky overrun LED (`LEDR2`, `rtl/frame_rx.sv`). This repeats every 5 s.
+- **Real time (`--realtime`):** the game keeps running throughout; Marines keep their last
+  orders. After the timeout the same drop-and-retry cycle starts.
+- **On release:** the board sends the held reply, which is now stale. The host either reads it
+  as the reply to a newer request and rejects it on the snapshot-id check (`bad reply: snap
+  …`), or has already flushed it. Either way the following step is clean: recovery needs no
+  reset. Hold `KEY0`+`KEY1` for a second afterwards only to clear `LEDR1`/`LEDR2`.
+
+To inspect one decision, pause in step mode for less than 5 s, or run with `--timeout 60`.
 
 ## If something fails
 
@@ -100,6 +125,12 @@ elements, +4.283 ns setup slack at 50 MHz.
 ## Not yet demonstrated
 
 - The target lines on the real monitor. The markers and banner were seen working on November 8.
-- `hw_check` with `SW0` up. Only CLOSEST has been checked on the board, because the
-  switch has to be flipped by hand. FOCUS cases (directed, SC2 traces, and about half the random set) pass in simulation.
 - A full game where `SW0` is flipped partway through.
+- Live `KEY0`/`KEY1` edits, the both-keys reset, and the `SW8` pause behaviour described
+  above (#15).
+- The scripted scenarios in real time on the visible client (`tools/demo.sh scenario regroup_wins 1`).
+  In step mode they were run on the board on November 30 and matched the model run for run.
+
+Checked on the board on November 30: `hw_check` 2496/2496 with `SW0` up; the `lanchester`
+set 1280/1280 with `SW1` up, with `SW3` and with `SW4`; FOCUS games identical to the model;
+a corrupted packet lighting `LEDR1` with `01` on `HEX5:4` and the next packet processed.

@@ -13,14 +13,20 @@ the returned orders. SC2 handles movement, pathing and combat.
 The working FPGA-in-the-loop demo is included in this checkout. Start with
 [how it works](docs/how-it-works.md) and the [executable runbook](docs/demo-runbook.md):
 `tools/demo.sh preflight | program | check | watch | compare`.
-[Recorded results](docs/results.md) describe the November 8 baseline; board FOCUS
-comparison evidence remains outstanding.
+[Recorded results](docs/results.md) cover the November 8 targeting baseline and, since
+November 30, the two-squad Lanchester extension: scripted same-start comparisons with
+regrouping on and off, and a calibration of the square law's constant. The
+[evidence map](docs/report-evidence.md) links every proposal test to its evidence and lists
+where the build deviates from the proposal.
 
-The project lead reports provisional TA approval of the demo and completed the
-implementation to date. The updated draft preserves the working comparison and
-proposes one extension: a bounded Lanchester-inspired strength guard selecting
-ATTACK/RETREAT/HOLD, with strength bars/state/reason on VGA. The extension and
-Tier A assessment require course approval; the strength guard and tactical-state extension remain unimplemented.
+**Status (November 30, 2026).** The two-squad Lanchester controller (PR #12) is
+implemented: per-squad ATTACK / REGROUP / FALLBACK with a last stand, threshold modes, live
+KEY unit edits and SW8 pause, with strength bars and squad states on VGA. It passes every
+vector set in simulation and on the board: `hw_check` with `SW0` up, and the Lanchester set
+with `SW1` up, cautious and reckless. Board FOCUS games and all 60 scripted-scenario runs
+match the software model exactly. Still to record on the board: live KEY edits and the
+`SW8` pause. Regrouping did not improve outcomes, on the board or the model
+([results](docs/results.md#regrouping-on-vs-off-scripted-scenarios-model-and-board-november-30-2026)).
 
 - [Updated one-page proposal PDF](docs/proposal/proposal.pdf)
 - [Editable proposal](docs/proposal/proposal.tex)

@@ -1,0 +1,77 @@
+Fitter Status : Successful - Mon Nov 30 00:51:09 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Revision Name : sc2fpga
+Top-level Entity Name : sc2fpga_top
+Family : MAX 10
+Device : 10M50DAF484C7G
+Timing Models : Final
+Total logic elements : 18,416 / 49,760 ( 37 % )
+    Total combinational functions : 17,478 / 49,760 ( 35 % )
+    Dedicated logic registers : 5,788 / 49,760 ( 12 % )
+Total registers : 5788
+Total pins : 121 / 360 ( 34 % )
+Total virtual pins : 0
+Total memory bits : 229 / 1,677,312 ( < 1 % )
+Embedded Multiplier 9-bit elements : 88 / 288 ( 31 % )
+Total PLLs : 0 / 4 ( 0 % )
+UFM blocks : 0 / 1 ( 0 % )
+ADC blocks : 0 / 2 ( 0 % )
+
+------------------------------------------------------------
+Timing Analyzer Summary
+------------------------------------------------------------
+
+Type  : Slow 1200mV 85C Model Setup 'clk50'
+Slack : 4.092
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Hold 'clk50'
+Slack : 0.287
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Minimum Pulse Width 'clk50'
+Slack : 9.402
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Setup 'clk50'
+Slack : 5.387
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Hold 'clk50'
+Slack : 0.286
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Minimum Pulse Width 'clk50'
+Slack : 9.418
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Setup 'clk50'
+Slack : 13.254
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Hold 'clk50'
+Slack : 0.118
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Minimum Pulse Width 'clk50'
+Slack : 9.272
+TNS   : 0.000
+
+------------------------------------------------------------
+
+Warnings (build.log):
+  count: 10
+  critical warnings: 0
+  latches: 0
+
+Warning list:
+  Warning (13034): The following nodes have both tri-state and non-tri-state drivers
+  Warning (13009): TRI or OPNDRN buffers permanently enabled
+  Warning (13024): Output pins are stuck at VCC or GND
+  Warning (21074): Design contains 3 input pin(s) that do not drive logic
+  Warning (292013): Feature LogicLock is only available with a valid subscription license. You can purchase a software subscription to gain full access to this feature.
+  Warning (15714): Some pins have incomplete I/O assignments. Refer to the I/O Assignment Warnings report for details
+  Warning (15705): Ignored locations or region assignments to the following nodes
+  Warning (171167): Found invalid Fitter assignments. See the Ignored Assignments panel in the Fitter Compilation Report for more information.
+  Warning (169177): 49 pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V interfaces. For more information, refer to AN 447: Interfacing MAX 10 Devices with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O 
+  Warning (169064): Following 36 pins have no output enable or a GND or VCC output enable - later changes to this connectivity may change fitting results

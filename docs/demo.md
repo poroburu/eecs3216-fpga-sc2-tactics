@@ -16,8 +16,10 @@ Run baseline preflight/check first; repeat the board checker with each `SW0`
 setting and retain logs. Prepare one recorded real snapshot that gives different
 CLOSEST/FOCUS targets. Use a tested replay command for inspection, not a newly
 invented button assignment. Resume/restart a live game after inspection.
-PR #6 assigns `KEY0` reset, `KEY1` clear errors, `SW4:1` selected Marine;
-do not promise a manual-step button without implementing and documenting it.
+Since PR #12 the controls are: `SW0` policy, `SW1` Lanchester guard, `SW2` KEY unit,
+`SW3`/`SW4` cautious/reckless thresholds, `SW8` pause, `KEY0`/`KEY1` add/remove a unit,
+both keys held ~1 s to reset ([full list](how-it-works.md#board-controls)).
+Do not promise a manual-step button without implementing and documenting it.
 
 Prepare a matched seed for the reported defeat-to-victory comparison and a few
 additional starts; label native result separately from mini-game score. Reset
@@ -59,10 +61,13 @@ the transport FSM (IDLE/COMPUTE/REPLY/ERROR) distinct from tactical behavior.
 
 ## 4:30–6:00 — why the proposed tactical state changes
 
-Only show live retreat once the extension gate has passed. Start with a clear
-advantage, then a qualified disadvantage/low-HP case. Show `PF`, `PE`, threshold
-reason and `ATTACK → RETREAT → HOLD at safety`. Show explicit encounter reset
-clearing the latch. Use boundary snapshot replay to expose the exact comparison.
+As built (PR #12), each squad is `ATTACK`, `REGROUP` (move to the other squad) or
+`FALLBACK` (retreat 6 units, then a committed last stand after 28 decisions). Use the
+scripted layouts (`tools/demo.sh scenario regroup_wins|both_weak|strong_a <seed>`,
+[scenarios](../scenarios/README.md)) so each case starts the same way. Show P_A, P_B,
+P_AB against P_E on the labelled VGA bars and the squad states in the banner. Measured on
+the model, regrouping lost more waves than it saved ([results](results.md)), so present it
+as a tested hypothesis rather than an improvement.
 
 “The square-law strength estimate values keeping more weapons alive. It is a
 small approximation, not a guaranteed prediction. The FPGA uses a specified

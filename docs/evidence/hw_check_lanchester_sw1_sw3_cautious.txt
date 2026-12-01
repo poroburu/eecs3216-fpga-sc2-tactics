@@ -1,0 +1,6 @@
+lanchester: 1280/1280 pass
+policy reported by board (SW0): 1 (FOCUS)
+Lanchester switches reported: SW1=1 SW3 cautious=1 SW4 reckless=0
+round trip ms: median 23.7, p95 31.6, max 53.8
+compute cycles: max 258 (5.16 us at 50 MHz)
+RESULT PASS 1280/1280
