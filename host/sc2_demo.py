@@ -1,139 +1,349 @@
 #!/usr/bin/env python3
-"""SC2 <-> FPGA demo loop on the DefeatRoaches mini-game (9 Marines vs waves of 4 Roaches).
-
-Every `--step` game loops the host:
-  1. reads the visible Marines and Roaches from SC2,
-  2. converts them to fixed-point records and sends one request frame over UART,
-  3. waits for the FPGA's reply and checks it (snapshot id, status, unit count),
-  4. turns each target index back into an SC2 unit and issues Attack only when the target changed.
-The FPGA's SW0 decides the policy; the host never chooses targets itself. If a reply is
-missing or invalid, the Marines simply get no new orders that step and the error is counted.
+"""SC2 <-> FPGA demo loop on DefeatRoaches (V1 single-squad or V2 two-squad Lanchester).
 
 usage:
-  python3 host/sc2_demo.py --port win:COM5                   # headless Linux SC2, FPGA in the loop
-  python3 host/sc2_demo.py --port win:COM5 --window          # visible Windows SC2 client
-  python3 host/sc2_demo.py --port model --policy 1           # no board: Python reference stands in
+  python host/sc2_demo.py --port /dev/ttyUSB0 --episodes 1 --realtime
+  python host/sc2_demo.py --port /dev/ttyUSB0 --two-squads --split-demo --realtime
+  python host/sc2_demo.py --port model --two-squads --split-demo --policy 1 --regroup 1
+  python host/sc2_demo.py --port model --scenario scenarios/regroup_wins.json --seed 1 --regroup 0
+
+Board controls (V2 / --two-squads):
+  SW0 FOCUS/CLOSEST   SW1 Lanchester guard   SW2 KEY unit (0 Marine, 1 Roach)
+  SW3 cautious (2x)   SW4 reckless (0.5x)    SW8 pause    SW9 HEX view
+  KEY0 add one unit   KEY1 remove one unit   KEY0+KEY1 held ~1 s: reset
 """
 from __future__ import annotations
 import argparse, json, os, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from sc2fpga.protocol import Snapshot, MAX_UNITS, COORD_MAX, NO_TARGET, STATUS, OK
-from sc2fpga.transport import open_transport, LinkError
+from sc2fpga.protocol import Snapshot, NO_TARGET, STATUS, OK, STATE_NAME, SQ_REGROUP, SQ_FALLBACK  # noqa: E402
+from sc2fpga import scenario as scen                                                # noqa: E402
+from sc2fpga.tactics import SquadAssigner, build_frame, plan_orders, plan_edit, split_points, SPLIT_LOOPS  # noqa: E402
+from sc2fpga.transport import open_transport, LinkError                             # noqa: E402
 
-ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("--port", default="win:COM5", help="win:COM5 | /dev/ttyUSB0 | model")
-ap.add_argument("--policy", type=int, default=1, help="only for --port model (the board uses SW0)")
-ap.add_argument("--map", default="DefeatRoaches")
-ap.add_argument("--seed", type=int, default=1)
-ap.add_argument("--episodes", type=int, default=1)
-ap.add_argument("--step", type=int, default=8, help="game loops per decision (8 = 0.36 s game time)")
-ap.add_argument("--window", action="store_true", help="use the visible Windows SC2 client (WSL only)")
-ap.add_argument("--realtime", action="store_true", help="play at normal game speed")
-ap.add_argument("--quiet", action="store_true")
-ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
-args = ap.parse_args()
-
-if args.window:
-    os.environ.pop("SC2_WSL_DETECT", None)                     # let burnysc2 launch the Windows client
-    os.environ.setdefault("SC2CLIENTHOST", "127.0.0.1"); os.environ.setdefault("SC2SERVERHOST", "127.0.0.1")
-    os.environ.pop("SC2PATH", None)
-else:
-    os.environ["SC2_WSL_DETECT"] = "0"                          # headless Linux client
-    os.environ.setdefault("SC2PATH", str(Path.home() / "StarCraftII"))
-
-from sc2 import maps                                           # noqa: E402  (env must be set first)
-from sc2.bot_ai import BotAI                                   # noqa: E402
-from sc2.data import Race                                      # noqa: E402
-from sc2.main import run_game                                  # noqa: E402
-from sc2.player import Bot                                     # noqa: E402
-if args.window:
-    from sc2fpga import winclient
-    winclient.install()
-
-Q = 16                                                         # 1/16 map unit per LSB
 POLICY_NAME = {0: "CLOSEST", 1: "FOCUS"}
 
 
-def q(v: float) -> int:
-    return max(0, min(COORD_MAX, round(v * Q)))
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", default="/dev/ttyUSB0", help="/dev/ttyUSB0 | win:COM5 | model")
+    ap.add_argument("--policy", type=int, default=1, help="SW0 stand-in for --port model (0=CLOSEST, 1=FOCUS)")
+    ap.add_argument("--regroup", type=int, default=1, help="SW1 stand-in for --port model (0=OFF, 1=ON)")
+    ap.add_argument("--cautious", type=int, default=0, help="SW3 stand-in for --port model (2x threshold)")
+    ap.add_argument("--reckless", type=int, default=0, help="SW4 stand-in for --port model (0.5x threshold)")
+    ap.add_argument("--two-squads", action="store_true", help="use V2 protocol with Lanchester squad FSM")
+    ap.add_argument("--split-demo", action="store_true", help="briefly separate Squad A/B at wave start on DefeatRoaches")
+    ap.add_argument("--scenario", help="scripted two-squad layout JSON (implies --two-squads, DefeatRoaches)")
+    ap.add_argument("--first-wave-only", action="store_true", help="leave the game once the first wave is decided")
+    ap.add_argument("--map", default="DefeatRoaches")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--episodes", type=int, default=1)
+    ap.add_argument("--step", type=int, default=8, help="game loops per decision (8 = 0.36 s game time)")
+    ap.add_argument("--timeout", type=float, default=5.0,
+                    help="UART read timeout in seconds; holding SW8 (pause) longer than this drops frames")
+    ap.add_argument("--window", action="store_true", help="use the visible Windows SC2 client (WSL only)")
+    ap.add_argument("--realtime", action="store_true", help="play at normal game speed")
+    ap.add_argument("--countdown", type=float, default=0.0,
+                    help="real time only: count down this many seconds before the first orders; the board is "
+                         "queried throughout, so the VGA already shows the live layout during the countdown "
+                         "(with --scenario the countdown runs before the squads are placed)")
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
+    a = ap.parse_args(argv)
+    if a.scenario:
+        a.two_squads, a.split_demo, a.map = True, False, "DefeatRoaches"
+    return a
 
 
-class FpgaBot(BotAI):
-    def __init__(self, link, log):
-        super().__init__()
-        self.link, self.log = link, log
-        self.snap_id = 0
-        self.prev: dict[int, int] = {}                          # marine tag -> enemy tag last ordered
-        self.stats = dict(decisions=0, orders=0, errors=0, policy=None, rtt=[], cycles=0, truncated=0)
-
-    async def on_start(self):
-        self.client.game_step = args.step
-
-    async def on_step(self, iteration: int):
-        marines = sorted(self.units, key=lambda u: u.tag)
-        enemies = sorted(self.enemy_units, key=lambda u: u.tag)
-        if not marines or not enemies:
-            return
-        if len(marines) > MAX_UNITS or len(enemies) > MAX_UNITS:
-            self.stats["truncated"] += 1                         # hardware limit; reported, not hidden
-            marines, enemies = marines[:MAX_UNITS], enemies[:MAX_UNITS]
-        reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
-        self.snap_id = (self.snap_id + 1) & 0xFF
-        snap = Snapshot(self.snap_id, min(65535, int((reach * Q) ** 2)),
-                        [(q(m.position.x), q(m.position.y)) for m in marines],
-                        [(q(e.position.x), q(e.position.y), min(255, int(e.health + e.shield))) for e in enemies])
-        try:
-            reply, rtt = self.link.query(snap)
-            if reply.snap != snap.snap or reply.status != OK or len(reply.targets) != len(marines):
-                raise LinkError(f"bad reply: snap {reply.snap}/{snap.snap} status {STATUS.get(reply.status)} n {len(reply.targets)}")
-            if any(t != NO_TARGET and t >= len(enemies) for t in reply.targets):
-                raise LinkError(f"target index out of range: {reply.targets}")
-        except (LinkError, ValueError) as e:
-            self.stats["errors"] += 1
-            print(f"loop {self.state.game_loop:5d}  LINK ERROR: {e} (no orders this step)")
-            self.link.flush()
-            return
-        st = self.stats
-        st["decisions"] += 1; st["rtt"].append(rtt); st["cycles"] = max(st["cycles"], reply.cycles)
-        st["policy"] = reply.policy
-        orders = 0
-        for m, t in zip(marines, reply.targets):
-            if t == NO_TARGET:
-                continue
-            e = enemies[t]
-            if self.prev.get(m.tag) != e.tag or m.is_idle:
-                m.attack(e); self.prev[m.tag] = e.tag; orders += 1
-        st["orders"] += orders
-        if not args.quiet:
-            tg = " ".join("-" if t == NO_TARGET else str(t) for t in reply.targets)
-            hp = " ".join(str(e[2]) for e in snap.enemies)
-            print(f"loop {self.state.game_loop:5d} snap {snap.snap:3d} {POLICY_NAME[reply.policy]:7s} "
-                  f"marines {len(marines):2d} roach hp [{hp}] -> targets [{tg}]  "
-                  f"rtt {1000*rtt:5.1f} ms  fpga {reply.cycles} cyc  orders {orders}")
-        self.log.write(json.dumps({"loop": self.state.game_loop, "snap": snap.snap, "policy": reply.policy,
-                                   "friends": snap.friends, "enemies": snap.enemies, "targets": reply.targets,
-                                   "cycles": reply.cycles, "rtt_ms": round(1000 * rtt, 2)}) + "\n")
+def mode_name(r) -> str:
+    return "CAUTIOUS" if r.cautious else "RECKLESS" if r.reckless else "TUNED"
 
 
-def main():
+def state_label(state: int, last: bool) -> str:
+    return "LAST-STAND" if last else STATE_NAME[state]
+
+
+def log_record(loop, snap, reply, rtt) -> dict:
+    return {
+        "loop": loop, "snap": snap.snap, "policy": reply.policy,
+        "v2": reply.is_v2, "regroup_en": reply.regroup_en,
+        "state_a": reply.state_a, "state_b": reply.state_b, "together": reply.together,
+        "last_a": reply.last_a, "last_b": reply.last_b, "mode": mode_name(reply) if reply.is_v2 else None,
+        "rally_a": reply.rally_a, "rally_b": reply.rally_b,
+        "edit": [reply.ev_unit, reply.ev_op, reply.ev_cnt] if reply.is_v2 and reply.ev_cnt else None,
+        "p_a": reply.p_a, "p_b": reply.p_b, "p_ab": reply.p_ab, "p_e": reply.p_e,
+        "friends": snap.friends, "squads": snap.squads, "enemies": snap.enemies,
+        "targets": reply.targets, "cycles": reply.cycles, "rtt_ms": round(1000 * rtt, 2),
+    }
+
+
+def setup_sc2_env(window: bool):
+    if window:
+        os.environ.pop("SC2_WSL_DETECT", None)
+        os.environ.setdefault("SC2CLIENTHOST", "127.0.0.1"); os.environ.setdefault("SC2SERVERHOST", "127.0.0.1")
+        os.environ.pop("SC2PATH", None)
+    else:
+        os.environ["SC2_WSL_DETECT"] = "0"
+        os.environ.setdefault("SC2PATH", str(Path.home() / "StarCraftII"))
+
+
+def make_bot_class():
+    """Import burnysc2 only when a game is actually run, so this module imports without SC2."""
+    from sc2.bot_ai import BotAI
+    from sc2.ids.unit_typeid import UnitTypeId
+    from sc2.position import Point2
+
+    class FpgaBot(BotAI):
+        def __init__(self, link, log, cfg):
+            super().__init__()
+            self.link, self.log, self.cfg = link, log, cfg
+            self.snap_id = 0
+            self.prev: dict[int, tuple] = {}
+            self.squads = SquadAssigner()
+            self.split_until_loop = -1
+            self.stats = dict(decisions=0, orders=0, errors=0, policy=None, rtt=[], cycles=0, truncated=0, edits=0)
+            self.layout = scen.Layout.load(cfg.scenario) if cfg.scenario else None
+            self.plan = None
+            self.ready = self.layout is None
+            self.go_at, self.last_tick = None, 0
+            self.sc = dict(scenario=self.layout.name if self.layout else None, wave=None, wave_loops=None,
+                           together_loop=None, survivors_together=None, survivors_end=None,
+                           scenario_score=None, rally_offscreen=0, setup_warnings=[])
+
+        async def on_start(self):
+            self.client.game_step = self.cfg.step
+            if self.cfg.two_squads and self.ready:
+                self._sync()
+
+        def _sync(self):
+            """Zero-enemy V2 frame: clears the board's Lanchester state (prev_ne, fb_cnt, last_*)
+            so nothing leaks from the previous episode."""
+            self.snap_id = (self.snap_id + 1) & 0xFF
+            try:
+                self.link.query(Snapshot(self.snap_id, 0, [], [], squads=[]))
+            except (LinkError, ValueError) as e:
+                print(f"sync frame failed: {e}")
+                self.link.flush()
+
+        def _countdown(self) -> float:
+            """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
+            cfg = self.cfg
+            if cfg.countdown <= 0 or not cfg.realtime:
+                return 0.0
+            if self.go_at is None:
+                self.go_at = time.perf_counter() + cfg.countdown
+                if cfg.two_squads:
+                    self._sync()   # clears the VGA's picture of the previous run straight away
+            left = self.go_at - time.perf_counter()
+            if left > 0:
+                sec = int(left) + 1
+                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.40), (255, 255, 0), 32)
+                if sec != self.last_tick:
+                    self.last_tick = sec
+                    print(f"--- FPGA takes control in {sec} ---", flush=True)
+            elif self.last_tick:
+                self.last_tick = 0
+                print("--- GO ---", flush=True)
+            return left
+
+        def _show(self, marines):
+            """Display-only query while the squads walk into place: the VGA follows the live layout, but
+            the reply is not applied. The sync frame at the end of setup clears the FSM state it built."""
+            marines = sorted(marines, key=lambda u: u.tag)
+            enemies = sorted(self.enemy_units, key=lambda u: u.tag)
+            if not marines or not enemies:
+                return
+            reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
+            self.snap_id = (self.snap_id + 1) & 0xFF
+            squads = [self.squads.squad_of.get(m.tag, 0) for m in marines]
+            try:
+                self.link.query(build_frame(self.snap_id, reach, marines, enemies, squads).snapshot)
+            except (LinkError, ValueError):
+                self.link.flush()
+
+        async def _setup(self):
+            """Scenario setup: trim the map's units to the layout, walk the squads into place, sync."""
+            loop = self.state.game_loop
+            if self.plan is None:
+                self.plan = p = scen.plan(self.layout, self.units, self.enemy_units)
+                self.sc["setup_warnings"] = p.problems()
+                for w in self.sc["setup_warnings"]:
+                    print(f"scenario {self.layout.name}: WARNING {w}")
+                if p.kill:
+                    await self.client.debug_kill_unit(p.kill)
+                for m in self.units:
+                    if m.tag in p.target:
+                        m.move(Point2(p.target[m.tag]))
+                self.squads.squad_of = dict(p.squad_of)
+                self.setup_t0 = loop
+                return
+            kept = [m for m in self.units if m.tag in self.plan.target]
+            far = [m for m in kept if m.distance_to(Point2(self.plan.target[m.tag])) > 0.5]
+            if far and loop - self.setup_t0 < 400:
+                for m in far:
+                    if m.is_idle:
+                        m.move(Point2(self.plan.target[m.tag]))
+                self._show(kept)
+                return
+            self._sync()
+            self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
+            self.kept_alive = len(kept)
+            if not self.cfg.quiet:
+                print(f"loop {loop:5d}  scenario {self.layout.name} ready: side {self.plan.side:+d}, "
+                      f"roaches at {self.plan.roach_c[0]:.1f},{self.plan.roach_c[1]:.1f}")
+
+        def _wave_done(self, result: str):
+            if self.sc["wave"] is None:
+                self.sc.update(wave=result, wave_loops=self.state.game_loop - self.loop0,
+                               scenario_score=self.state.score.score - self.score0,
+                               survivors_end=self.kept_alive if result == "won" else 0)
+
+        async def on_end(self, game_result):
+            if self.layout is not None and self.ready and self.sc["wave"] is None:
+                self._wave_done("lost")
+
+        async def _apply_edit(self, reply, marines, enemies):
+            """Apply KEY0/KEY1 unit edits reported by the board using SC2 debug commands."""
+            ed = plan_edit(reply, marines, enemies)
+            if ed.n and ed.add:
+                await self.client.debug_create_unit(
+                    [[UnitTypeId.ROACH if ed.roach else UnitTypeId.MARINE, ed.n, Point2(ed.anchor), 2 if ed.roach else 1]])
+                if not ed.roach:
+                    self.squads.expect_added(ed.n)
+            elif ed.n:
+                await self.client.debug_kill_unit(list(ed.kill_tags))
+            self.stats["edits"] += ed.n
+            print(f"loop {self.state.game_loop:5d}  KEY{reply.ev_op}: {ed.label}")
+
+        async def on_step(self, iteration: int):
+            cfg = self.cfg
+            if not self.ready:
+                # Scenario: count down before the squads are placed. Once placed, Squad A stands within
+                # firing range and idle units fight on their own, so a countdown after setup is not a pause.
+                if self.layout is not None and self.plan is None and self._countdown() > 0:
+                    return
+                await self._setup()
+                return
+            if self.layout is not None and self.sc["wave"] is None:
+                # The map's wave trigger re-creates surviving Marines (new tags) together with the next
+                # wave, and with no Marines left the Roaches drop out of vision: so a wave is won when the
+                # layout's Roaches are gone while Marines remain, and lost when no Marine is left.
+                if not self.units:
+                    self._wave_done("lost")
+                elif not {u.tag for u in self.enemy_units} & set(self.plan.roach_tags):
+                    self._wave_done("won")
+                else:
+                    self.kept_alive = sum(1 for m in self.units if m.tag in self.plan.target)
+                if self.sc["wave"] is not None and cfg.first_wave_only:
+                    await self.client.leave()
+                    return
+            marines = sorted(self.units, key=lambda u: u.tag)
+            enemies = sorted(self.enemy_units, key=lambda u: u.tag)
+            if not marines or not enemies:
+                return
+
+            squads = None
+            if cfg.two_squads:
+                squads, fresh = self.squads.assign(marines)
+                if fresh and cfg.split_demo:
+                    self.split_until_loop = self.state.game_loop + SPLIT_LOOPS
+
+            # Optional wave-start separation so DefeatRoaches starts with two split squads
+            if cfg.two_squads and cfg.split_demo and self.state.game_loop < self.split_until_loop:
+                for m, pt in zip(marines, split_points(marines, squads)):
+                    m.move(Point2(pt))
+                return
+
+            # Scenarios count down before setup (see above); plain games count down here, querying the board.
+            hold = self._countdown() if self.layout is None else 0.0
+
+            reach = marines[0].ground_range + marines[0].radius + enemies[0].radius
+            self.snap_id = (self.snap_id + 1) & 0xFF
+            fr = build_frame(self.snap_id, reach, marines, enemies, squads)
+            snap = fr.snapshot
+            if fr.truncated:
+                self.stats["truncated"] += 1
+            try:
+                reply, rtt = self.link.query(snap)
+                if reply.snap != snap.snap or reply.status != OK or len(reply.targets) != len(fr.marines):
+                    raise LinkError(f"bad reply: snap {reply.snap}/{snap.snap} status {STATUS.get(reply.status)} n {len(reply.targets)}")
+                if any(t != NO_TARGET and t >= len(fr.enemies) for t in reply.targets):
+                    raise LinkError(f"target index out of range: {reply.targets}")
+            except (LinkError, ValueError) as e:
+                self.stats["errors"] += 1
+                print(f"loop {self.state.game_loop:5d}  LINK ERROR: {e} (no orders this step)")
+                self.link.flush()
+                return
+
+            st = self.stats
+            st["decisions"] += 1; st["rtt"].append(rtt); st["cycles"] = max(st["cycles"], reply.cycles)
+            st["policy"] = reply.policy
+            if self.layout is not None and self.sc["wave"] is None:
+                if reply.together and self.sc["together_loop"] is None:
+                    self.sc.update(together_loop=self.state.game_loop - self.loop0, survivors_together=len(marines))
+                for sq_state, rally in ((reply.state_a, reply.rally_a), (reply.state_b, reply.rally_b)):
+                    if sq_state in (SQ_REGROUP, SQ_FALLBACK) and not scen.in_view((rally[0] / 16, rally[1] / 16)):
+                        self.sc["rally_offscreen"] += 1
+            if hold > 0:
+                return   # countdown: the VGA shows this decision, but no orders are issued yet
+            orders = plan_orders(reply, fr, self.prev)
+            for o in orders:
+                if o.kind == "attack":
+                    o.unit.attack(o.target)
+                else:
+                    o.unit.move(Point2(o.point))
+            st["orders"] += len(orders)
+
+            if reply.is_v2 and reply.ev_cnt:
+                await self._apply_edit(reply, fr.marines, fr.enemies)
+            if not cfg.quiet:
+                tg = " ".join("-" if t == NO_TARGET else str(t) for t in reply.targets)
+                hp = " ".join(str(e[2]) for e in snap.enemies)
+                extra = ""
+                if reply.is_v2:
+                    sa, sb = state_label(reply.state_a, reply.last_a), state_label(reply.state_b, reply.last_b)
+                    extra = (f"  SW1={reply.regroup_en} {mode_name(reply):8s} A:{sa:10s}({reply.p_a:3d}) "
+                             f"B:{sb:10s}({reply.p_b:3d}) AB:{reply.p_ab:3d} vs E:{reply.p_e:4d} tog={int(reply.together)}")
+                print(f"loop {self.state.game_loop:5d} snap {snap.snap:3d} {POLICY_NAME[reply.policy]:7s} "
+                      f"marines {len(marines):2d} roach hp [{hp}] -> [{tg}]{extra}  "
+                      f"rtt {1000*rtt:5.1f} ms  fpga {reply.cycles} cyc  orders {len(orders)}")
+            self.log.write(json.dumps(log_record(self.state.game_loop, snap, reply, rtt)) + "\n")
+
+    return FpgaBot
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    setup_sc2_env(args.window)
+    from sc2 import maps
+    from sc2.data import Race
+    from sc2.main import run_game
+    from sc2.player import Bot
+    if args.window:
+        from sc2fpga import winclient
+        winclient.install()
+    FpgaBot = make_bot_class()
+
     Path(args.log).parent.mkdir(parents=True, exist_ok=True)
-    link = open_transport(args.port, args.policy)
+    link = open_transport(args.port, args.policy, args.regroup, timeout=args.timeout,
+                          cautious=args.cautious, reckless=args.reckless)
     results = []
     try:
         with open(args.log, "a") as log:
             for ep in range(args.episodes):
                 seed = args.seed + ep
-                bot = FpgaBot(link, log)
+                bot = FpgaBot(link, log, args)
                 t0 = time.time()
                 res = run_game(maps.get(args.map), [Bot(Race.Terran, bot)], realtime=args.realtime, random_seed=seed)
                 s = bot.stats; rtt = sorted(s["rtt"]) or [0]
                 r = dict(episode=ep, seed=seed, port=args.port, policy=POLICY_NAME.get(s["policy"]),
                          score=bot.state.score.score, game_loops=bot.state.game_loop, decisions=s["decisions"],
-                         orders=s["orders"], link_errors=s["errors"], truncated_steps=s["truncated"],
+                         orders=s["orders"], link_errors=s["errors"], truncated_steps=s["truncated"], unit_edits=s["edits"],
                          rtt_ms_median=round(1000 * rtt[len(rtt) // 2], 1), fpga_cycles_max=s["cycles"],
                          wall_s=round(time.time() - t0, 1), result=str(res))
+                if args.scenario:
+                    r.update(regroup=args.regroup if args.port == "model" else None, **bot.sc)
                 results.append(r)
                 log.write(json.dumps({"summary": r}) + "\n")
                 print("EPISODE", json.dumps(r))

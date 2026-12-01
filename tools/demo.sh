@@ -4,10 +4,11 @@
 #   tools/demo.sh preflight     check board (JTAG), adapter (COM5), SC2 installs, Python env
 #   tools/demo.sh build         compile the bitstream with Quartus (~45 s)
 #   tools/demo.sh program       load the bitstream into the DE10-Lite (volatile)
-#   tools/demo.sh check         send 1,216 test vectors over UART, compare bit-exactly
+#   tools/demo.sh check         send 2,496 test vectors over UART, compare bit-exactly
 #   tools/demo.sh watch [seed]  visible Windows SC2, real time, FPGA picks every target
 #   tools/demo.sh compare [n]   n seeded headless games (step mode) with the current SW0 policy
 #   tools/demo.sh model [p]     same as compare but the Python reference replaces the board (p = 0/1)
+#   tools/demo.sh scenario <name> [seed]  scripted two-squad layout from scenarios/<name>.json, real time
 #   tools/demo.sh sim           run the Verilator testbench (needs verilator on PATH)
 set -euo pipefail
 root=$(realpath "$(dirname "$0")/..")
@@ -29,9 +30,10 @@ case "$cmd" in
   build)   tools/qbuild.sh quartus/sc2fpga sc2fpga ;;
   program) tools/program.sh ;;
   check)   python3 host/hw_check.py --port "$PORT" "$@" ;;
-  watch)   $PY host/sc2_demo.py --port "$PORT" --window --realtime --seed "${1:-1}" ;;
+  watch)   $PY host/sc2_demo.py --port "$PORT" --window --realtime --countdown "${COUNTDOWN:-3}" --seed "${1:-1}" ;;
   compare) $PY host/sc2_demo.py --port "$PORT" --episodes "${1:-5}" --seed 1 --quiet ;;
   model)   $PY host/sc2_demo.py --port model --policy "${1:-1}" --episodes "${2:-5}" --seed 1 --quiet ;;
+  scenario) $PY host/sc2_demo.py --port "$PORT" --window --realtime --countdown "${COUNTDOWN:-3}" --scenario "scenarios/${1:?scenario name}.json" --seed "${2:-1}" ;;
   sim)     sim/run_verilator.sh ;;
-  *)       sed -n '2,13p' "$0" ;;
+  *)       sed -n '2,12p' "$0" ;;
 esac

@@ -12,7 +12,9 @@
 //   S1 DIFF  : dx = fx_i - ex_j, dy = fy_i - ey_j            (signed 12-bit subtractors)
 //   S2 SQUARE: d2 = dx*dx + dy*dy                             (embedded multipliers + adder)
 //   S3 SELECT: build key, running minimum per i; on the last j write target[i]
-// Cycle count (start -> done) is exactly nF*nE + 3, or 1 when nF or nE is 0.
+// Reported cycle count (`cycles`, the reply and HEX3:0) is exactly nF*nE + 2: the clock edges from
+// `start` until the last pair leaves S3, with `done` high one clock later. It is 1 when nF or nE is 0.
+// It covers target selection only; in V2 the sequential Lanchester step runs afterwards, uncounted.
 import sc2fpga_pkg::*;
 module target_select (
   input  logic           clk,

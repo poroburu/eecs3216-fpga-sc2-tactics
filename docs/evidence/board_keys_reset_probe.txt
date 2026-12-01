@@ -1,0 +1,4 @@
+# Corrupted frame (LEDR1 lit), then SW2 up + KEY0 (Roach add), then KEY0+KEY1 held ~1 s (LEDR1 cleared, observed by operator)
+corrupted frame -> status 1 (LEDR1 should now be lit)
+t=  0.0s snap   2 rtt    25.7 ms  KEY EVENT unit=marine op=add x3
+t= 50.7s snap   2 rtt    25.8 ms  KEY EVENT unit=roach op=add x1

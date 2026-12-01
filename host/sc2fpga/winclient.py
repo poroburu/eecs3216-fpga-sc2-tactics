@@ -5,7 +5,9 @@ spaces and passes Linux paths ("-dataDir /mnt/c/Program Files (x86)/..."), so th
 not come up reliably here. This module swaps in a small SC2Process subclass that starts
 SC2_x64.exe through PowerShell with properly quoted Windows arguments on a fixed local port,
 connects burnysc2's websocket to it, and stops exactly that process afterwards.
-Requires WSL networking that can reach Windows' 127.0.0.1 (networkingMode=mirrored here).
+With networkingMode=mirrored, WSL reaches Windows' 127.0.0.1 directly. Under the default NAT
+mode it cannot, so the client listens on the Windows side of the WSL virtual adapter (WSL's
+default gateway) instead, which only WSL can reach.
 """
 from __future__ import annotations
 import subprocess
@@ -24,6 +26,21 @@ def _latest_exe() -> str:
     return rf"{SC2_DIR}\Versions\{base}\SC2_x64.exe"
 
 
+def _wsl_host() -> str:
+    """Address of the Windows host as seen from WSL: 127.0.0.1 when mirrored, else the NAT gateway."""
+    try:
+        mode = subprocess.run(["wslinfo", "--networking-mode"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        mode = ""
+    if mode != "nat":
+        return "127.0.0.1"
+    for line in Path("/proc/net/route").read_text().splitlines()[1:]:
+        f = line.split()
+        if f[1] == "00000000":   # default route; gateway is little-endian hex
+            return ".".join(str(int(f[2][i:i + 2], 16)) for i in (6, 4, 2, 0))
+    return "127.0.0.1"
+
+
 def _ps(cmd: str) -> str:
     return subprocess.run(["powershell.exe", "-NoProfile", "-Command", cmd], capture_output=True, text=True).stdout
 
@@ -34,8 +51,9 @@ class _Running:
 
 class WindowsSC2Process(SC2Process):
     def _launch(self):
-        self._host, self._serverhost, self._port = "127.0.0.1", "127.0.0.1", PORT
-        args = ["-listen", "127.0.0.1", "-port", str(PORT), "-displayMode", "0",
+        host = _wsl_host()
+        self._host, self._serverhost, self._port = host, host, PORT
+        args = ["-listen", host, "-port", str(PORT), "-displayMode", "0",
                 "-windowwidth", "1280", "-windowheight", "800", "-windowx", "40", "-windowy", "40"]
         arglist = ", ".join(f'"{a}"' for a in args)
         out = _ps(f'$p = Start-Process -PassThru -WorkingDirectory "{SC2_DIR}\\Support64" '

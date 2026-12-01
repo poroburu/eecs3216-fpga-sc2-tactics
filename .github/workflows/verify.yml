@@ -6,6 +6,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s sim -p 'test_*.py' -v
+      - name: Regenerated test vectors match the committed ones
+        run: |
+          python3 host/gen_vectors.py
+          git diff --exit-code -- host/vectors sim/vectors
+          test -z "$(git status --porcelain -- host/vectors sim/vectors)"
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - run: python3 sim/run_rtl.py
   demo:
@@ -13,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y verilator g++ make
-      - run: sim/run_verilator.sh
+      - name: All five vector sets plus the tb_lanchester unit test
+        run: sim/run_verilator.sh directed sc2_trace random lanchester lanchester_keys lanchester_unit
   sc2-sdk-build:
     runs-on: ubuntu-24.04
     steps:

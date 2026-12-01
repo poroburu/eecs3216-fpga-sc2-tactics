@@ -1,5 +1,12 @@
 # Running the FPGA SC2 demo
 
+> **Historical record (November 12, 2026, PR #6 build).** The board controls and counts
+> below are for that bitstream. In the current Lanchester build `KEY0`/`KEY1` add and
+> remove units (hold both for about 1 s to reset), `SW1`–`SW4` are the Lanchester guard,
+> unit type and thresholds, `SW8` pauses, and `hw_check` runs 2,496 cases. Use the
+> [demo runbook](demo-runbook.md) for the current controls; this page remains the reference
+> for the custom Windows/WSL launch and native Linux operation.
+
 This runbook records the working setup on **porotome, November 12, 2026**, using
 [PR #6](https://github.com/poroburu/eecs3216-fpga-sc2-tactics/pull/6), commit
 `7ce3b0e`. The visible demo runs Windows SC2 and Windows Python, launched from WSL.

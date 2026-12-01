@@ -1,45 +1,68 @@
-# Scenario and benchmark setup
+# Scripted two-squad scenarios
 
-Status: planned; no downloaded map or scenario has been qualified.
+Fixed starting layouts for the Lanchester squad demo on Blizzard's `DefeatRoaches` mini-game.
+`host/sc2_demo.py --scenario <file>` loads one, rebuilds the map's opening wave to match, and
+then hands control to the board (or `--port model`) as usual. With a fixed `--seed` every run
+repeats decision for decision.
 
-Start with [AI Arena micro maps](https://aiarena.net/wiki/maps/) and inspect the
-[editable source](https://github.com/aiarena/micro-ladder-maps) if a minimal
-adaptation is necessary. Existing default rounds are not assumed to fit our model.
+```bash
+# model, SW1 on / off, first wave only
+host/.venv/bin/python host/sc2_demo.py --port model --scenario scenarios/regroup_wins.json --seed 1 --regroup 1 --first-wave-only
+host/.venv/bin/python host/sc2_demo.py --port model --scenario scenarios/regroup_wins.json --seed 1 --regroup 0 --first-wave-only
+# board (SW1 sets regrouping on the board)
+tools/demo.sh scenario regroup_wins 1
+```
 
-## Required initial scope
+| File | Roaches (P_E) | Squad A (P_A, dx) | Squad B (P_B, dx) | Intended behaviour |
+|---|---|---|---|---|
+| `regroup_wins.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 12.5 | A is too weak alone and regroups with B; together (64) they attack |
+| `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back 6 units, last stand after 28 decisions |
+| `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A |
 
-- 4–8 friendly Marines against 4–8 Zerglings.
-- Open terrain, no upgrades or abilities, and authored objective/safety waypoints.
-- Hardware capacity is 16 records per side; reject unsupported/oversized input.
-- SC2 single-step mode with a recorded fixed decision interval.
+`dx` is the distance (map units) from the Roach centroid towards the side the Marines spawned
+on. Squads stand in 3-row columns, 0.8 units apart, offset `dy` (0.5) in y from the Roaches.
 
-## Intended cases
+## How a layout is built
 
-1. **Approach/engagement:** begin outside attack range; show advance to attack.
-2. **Allocation:** choose a qualified arrangement with unequal enemy health;
-   inspect deterministic ranking and reservations before resuming combat.
-3. **Retreat:** use a force/health disadvantage that crosses the defined threshold;
-   show movement to safety and holding on arrival.
+DefeatRoaches decides rounds with triggers on the units *it* spawned:
 
-Vary starting positions, health, and force balance within the supported model.
-Actual positions, seeds, unit properties, and map settings are selected only after
-the map/client smoke test; do not invent them from a diagram.
+- every map-spawned Marine dead → the episode ends (Defeat), even if debug-created Marines are alive;
+- every map-spawned Roach dead → a new wave: 4 fresh Roaches and +5 Marines, survivors re-created.
 
-## Qualification record to add
+So creating replacements with `debug_create_unit` and then killing the originals ends the round
+immediately (checked on seed 1: killing the 9 original Marines with 3 debug Marines alive gave
+Defeat on the next step). Layouts therefore use the original units only:
 
-- Map path, upstream source/version, file hash, and modifications.
-- SC2 client/build/data version, API revision, host/policy revisions.
-- Actual spawned units, ownership, positions, health, upgrades, abilities, and visibility.
-- Round start/end/reset rules and index/tag remapping behavior.
-- Objective/safety waypoint coordinates and walkability.
-- Step interval, seed where supported, stop conditions, and outcome rules.
+1. On the first step the host keeps the `roaches` Roaches nearest the spawned group's centroid and
+   the first `squad_a.n + squad_b.n` Marines (by tag), and removes the rest with `debug_kill_unit`.
+   At most 9 Marines and 4 Roaches, and never a whole side.
+2. The kept Marines walk to their positions. The Roaches never move, so positions are measured
+   from the kept Roaches' centroid and mirrored to the side the map spawned the Marines on (the
+   map picks the side per seed: seed 1 Marines right, seeds 2–4 left).
+3. When every Marine is within 0.5 units of its spot, the host sends a **zero-enemy V2 sync
+   frame**, which resets the board's Lanchester state (`prev_ne`, `fb_cnt`, `last_*`), and the
+   first real decision follows. Every `--two-squads` episode now starts with this frame.
 
-## Comparisons
+Score and length in the scenario summary are measured from that moment. The kills in step 1
+change the map score (−1 per Marine, +10 per Roach), so `scenario_score` subtracts it.
+With `--first-wave-only` the host leaves once the layout's Roaches are dead (`won`) or no
+Marine is left (`lost`).
 
-Run the FPGA policy, Attack-Closest, and a qualified MarineMicroBot policy on
-matched starts with the same opponent. Preserve the Marine-versus-Zergling roles
-when swapping layouts. Comparing differently configured armies against each
-other is not an isolated controller comparison.
+## Staying on the VGA map
 
-Record all runs and validity failures, not only wins. A new map/client/policy
-revision needs renewed relevant checks before results are compared.
+`rtl/vga_render.sv` draws a fixed window: x 23.0–42.94, y 22.44–34.75 map units. The planner
+checks that both squads' start positions, Squad A's fallback point and the regrouped squads'
+fallback point fall inside it, and prints `WARNING` lines (also in the episode summary as
+`setup_warnings`) when they do not. The y offset is chosen per seed so the 6-unit FALLBACK step
+in y stays inside the window.
+
+The board computes fallback points from wherever the fight is when a squad gives up, so they can
+still leave the window during a fight (`rally_offscreen` in the summary counts decisions with an
+off-screen REGROUP/FALLBACK rally point; the crosshair is simply not drawn). This happens mostly
+on seeds where the fight drifts below y = 28.4 and the squad retreats a further 6 units down.
+
+## Per-episode summary fields
+
+`wave` (won/lost), `wave_loops`, `scenario_score`, `together_loop` and `survivors_together`
+(first decision the board reported the squads within 5 units), `survivors_end` (Marines alive at
+the last decision before the wave was decided), `rally_offscreen`, `setup_warnings`.
