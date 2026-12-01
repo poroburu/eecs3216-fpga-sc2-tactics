@@ -4,7 +4,9 @@ Baseline commands retained from PR #6 (November 8, 2026). Read
 [how-it-works.md](how-it-works.md) first. The updated eight-minute presentation is
 in [demo.md](demo.md); planned features there are separate from these commands.
 See [results](results.md) and the unverified items below before making claims
-about board FOCUS or physical target-line evidence.
+about board FOCUS or physical target-line evidence. For the commands tested on
+porotome on November 12, including its custom Windows SC2 path and Linux operation,
+use the [operating runbook](runbook.md).
 
 ## Equipment
 

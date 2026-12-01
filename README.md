@@ -17,7 +17,9 @@ The working FPGA-in-the-loop demo is included in this checkout. Start with
 November 30, the two-squad Lanchester extension: scripted same-start comparisons with
 regrouping on and off, and a calibration of the square law's constant. The
 [evidence map](docs/report-evidence.md) links every proposal test to its evidence and lists
-where the build deviates from the proposal.
+where the build deviates from the proposal. The
+[November 12 operating runbook](docs/runbook.md) records that session's custom Windows/WSL
+launch and native Linux operation.
 
 **Status (November 30, 2026).** The two-squad Lanchester controller (PR #12) is
 implemented: per-squad ATTACK / REGROUP / FALLBACK with a last stand, threshold modes, live
