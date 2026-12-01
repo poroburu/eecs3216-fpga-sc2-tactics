@@ -13,7 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y verilator g++ make
-      - run: sim/run_verilator.sh
+      - name: All five vector sets plus the tb_lanchester unit test
+        run: sim/run_verilator.sh directed sc2_trace random lanchester lanchester_keys lanchester_unit
   sc2-sdk-build:
     runs-on: ubuntu-24.04
     steps:

@@ -94,6 +94,8 @@ module sc2fpga_top #(
 
    // ---------------- reply serializer ----------------
    logic ftx_start, ftx_busy, ftx_done;
+   logic ts_caut, ts_reck;                    // threshold mode latched with the request
+   logic [2:0] r_evc; logic r_evu, r_evo;       // KEY edit report latched into the reply
    logic r_v2;
    logic [7:0] r_snap, r_status; logic [4:0] r_n;
    frame_tx u_ftx (
@@ -119,11 +121,10 @@ module sc2fpga_top #(
    logic [CW-1:0]        d_rax, d_ray, d_rbx, d_rby;
    logic                 ok_sticky, err_sticky, ovr_sticky;
    logic                 ts_fin, lc_fin;
-   logic                 ts_caut, ts_reck;
    logic [11:0]          d_pt;
    logic                 d_la, d_lb, d_caut, d_reck;
    // pending KEY edits: one kind at a time, count saturates at 7; handed to the next V2 OK reply
-   logic [2:0] ev_cnt, r_evc; logic ev_unit, ev_op, r_evu, r_evo;
+   logic [2:0] ev_cnt; logic ev_unit, ev_op;
    logic       ev_take;
 
    logic                 done_all;
