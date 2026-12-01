@@ -60,6 +60,169 @@ The board matched the reference **game for game**, including game length and ord
 count. Board runs with `SW0` = FOCUS are still to be recorded: flip the switch and run
 `tools/demo.sh compare 10`.
 
+## Regrouping on vs off: scripted scenarios (`--port model`), November 30, 2026
+
+Same starts, same seeds, `SW1` the only difference (`tools/compare_regroup.py --port model --seeds 10`;
+raw rows in `docs/evidence/regroup_model.jsonl`). The layouts are described in `scenarios/README.md`.
+Every run stops when the first wave is decided (`--first-wave-only`). FOCUS, tuned threshold.
+
+| Layout | SW1 | Runs | Waves won | Survivors when together | Survivors at end | Score | Length (loops) | Runs with an off-screen rally point |
+|---|---|---|---|---|---|---|---|---|
+| `regroup_wins` | on | 10 | 2 | 7.6 (10/10) | 0.8 | 6.7 | 338 | 3 |
+| `regroup_wins` | off | 10 | 10 | 7.6 (10/10) | 3.8 | 25.8 | 275 | 0 |
+| `both_weak` | on | 10 | 0 | 5.8 (10/10) | 0.0 | -3.0 | 262 | 8 |
+| `both_weak` | off | 10 | 0 | 5.6 (10/10) | 0.0 | -1.6 | 165 | 0 |
+| `strong_a` | on | 10 | 7 | 6.1 (9/10) | 2.8 | 18.1 | 242 | 4 |
+| `strong_a` | off | 10 | 8 | 6.1 (9/10) | 3.0 | 22.2 | 204 | 0 |
+
+**Regrouping did not help on these layouts. On `regroup_wins` it clearly hurt.** The proposal's
+headline test is "the weak squad arrives with survivors and the combined force wins the wave".
+The first half holds: with `SW1` on, the squads came together before engaging in every run,
+with 7.6 of 8 Marines on average. The second half fails: they then lost 8 of 10 waves, against
+0 of 10 with `SW1` off.
+
+The cause is a FALLBACK in the middle of the fight. In all 8 lost `regroup_wins` runs, the
+combined squad:
+
+1. attacked with 7–8 Marines (P_AB 49–64 against P_E 36);
+2. took two or three casualties and dropped to 5 Marines (P 25 < 36);
+3. fell back, although the 3 Roaches had by then lost a third to a half of their combined HP
+   (34–47 %; for example 106, 7 and 116 of 145 each on seed 2).
+
+P_E counts Roaches, not their remaining HP, so a half-won fight looks hopeless. Retreating under
+fire for up to 28 decisions before the last stand then costs the wave. With `SW1` off the same
+Marines kept shooting and won every time.
+
+- `both_weak` behaves as designed (regroup, fall back, last stand) and loses either way. The
+  retreat only delays the loss (262 vs 165 loops).
+- `strong_a`: A attacks immediately in both modes, as intended. `SW1` on cost one wave (7 vs 8),
+  through B's late arrival and the same mid-fight fallback.
+- Off-screen rally points: in 15 of the 30 `SW1`-on runs, at least one REGROUP/FALLBACK point fell
+  outside the VGA window. Each was a fallback point chosen mid-fight below y ≈ 28.4 (see
+  `scenarios/README.md`).
+
+Possible fixes, none applied because the RTL is frozen for the demo:
+
+- count enemy strength from HP, for example K·(ΣHP/145)² instead of K·M²;
+- stay in ATTACK once engaged, unless the squad's own strength falls well below the enemy's.
+
+Board runs of the same table are still to be recorded: `tools/compare_regroup.py --port win:COM5 --seeds 10`
+prompts for SW1.
+
+<details><summary>Per-run results</summary>
+
+| Layout | Seed | SW1 | Wave | Score | Loops | Together at loop | Survivors together | Survivors end |
+|---|---|---|---|---|---|---|---|---|
+| `regroup_wins` | 1 | on | won | 26 | 280 | 16 | 7 | 4 |
+| `regroup_wins` | 1 | off | won | 26 | 272 | 24 | 7 | 4 |
+| `regroup_wins` | 2 | on | lost | -7 | 312 | 16 | 8 | 0 |
+| `regroup_wins` | 2 | off | won | 25 | 280 | 24 | 8 | 3 |
+| `regroup_wins` | 3 | on | lost | 3 | 360 | 16 | 8 | 0 |
+| `regroup_wins` | 3 | off | won | 26 | 272 | 24 | 8 | 4 |
+| `regroup_wins` | 4 | on | lost | 13 | 392 | 16 | 7 | 0 |
+| `regroup_wins` | 4 | off | won | 26 | 296 | 24 | 7 | 4 |
+| `regroup_wins` | 5 | on | lost | 13 | 448 | 16 | 7 | 0 |
+| `regroup_wins` | 5 | off | won | 26 | 272 | 24 | 7 | 4 |
+| `regroup_wins` | 6 | on | won | 26 | 264 | 16 | 8 | 4 |
+| `regroup_wins` | 6 | off | won | 26 | 256 | 24 | 8 | 4 |
+| `regroup_wins` | 7 | on | lost | 3 | 328 | 16 | 7 | 0 |
+| `regroup_wins` | 7 | off | won | 26 | 272 | 24 | 7 | 4 |
+| `regroup_wins` | 8 | on | lost | 4 | 384 | 16 | 8 | 0 |
+| `regroup_wins` | 8 | off | won | 25 | 280 | 24 | 8 | 3 |
+| `regroup_wins` | 9 | on | lost | -7 | 296 | 16 | 8 | 0 |
+| `regroup_wins` | 9 | off | won | 26 | 272 | 24 | 8 | 4 |
+| `regroup_wins` | 10 | on | lost | -7 | 312 | 16 | 8 | 0 |
+| `regroup_wins` | 10 | off | won | 26 | 280 | 24 | 8 | 4 |
+| `both_weak` | 1 | on | lost | 5 | 376 | 16 | 6 | 0 |
+| `both_weak` | 1 | off | lost | 6 | 168 | 24 | 6 | 0 |
+| `both_weak` | 2 | on | lost | 5 | 376 | 16 | 6 | 0 |
+| `both_weak` | 2 | off | lost | -4 | 152 | 24 | 5 | 0 |
+| `both_weak` | 3 | on | lost | -5 | 312 | 16 | 6 | 0 |
+| `both_weak` | 3 | off | lost | -5 | 176 | 24 | 6 | 0 |
+| `both_weak` | 4 | on | lost | -5 | 232 | 16 | 6 | 0 |
+| `both_weak` | 4 | off | lost | -5 | 168 | 24 | 6 | 0 |
+| `both_weak` | 5 | on | lost | -5 | 184 | 16 | 6 | 0 |
+| `both_weak` | 5 | off | lost | -5 | 184 | 24 | 6 | 0 |
+| `both_weak` | 6 | on | lost | -5 | 280 | 16 | 6 | 0 |
+| `both_weak` | 6 | off | lost | -5 | 176 | 24 | 6 | 0 |
+| `both_weak` | 7 | on | lost | -5 | 216 | 16 | 6 | 0 |
+| `both_weak` | 7 | off | lost | 5 | 168 | 24 | 6 | 0 |
+| `both_weak` | 8 | on | lost | -5 | 208 | 16 | 6 | 0 |
+| `both_weak` | 8 | off | lost | 6 | 168 | 24 | 6 | 0 |
+| `both_weak` | 9 | on | lost | -5 | 192 | 16 | 6 | 0 |
+| `both_weak` | 9 | off | lost | -5 | 152 | 24 | 5 | 0 |
+| `both_weak` | 10 | on | lost | -5 | 248 | 16 | 4 | 0 |
+| `both_weak` | 10 | off | lost | -4 | 136 | 24 | 4 | 0 |
+| `strong_a` | 1 | on | won | 27 | 264 | 16 | 6 | 3 |
+| `strong_a` | 1 | off | won | 28 | 168 | 16 | 6 | 4 |
+| `strong_a` | 2 | on | won | 28 | 240 | 16 | 5 | 3 |
+| `strong_a` | 2 | off | won | 28 | 160 | 16 | 5 | 3 |
+| `strong_a` | 3 | on | won | 27 | 216 | 16 | 8 | 5 |
+| `strong_a` | 3 | off | won | 27 | 208 | 24 | 8 | 5 |
+| `strong_a` | 4 | on | won | 27 | 192 | 16 | 8 | 5 |
+| `strong_a` | 4 | off | won | 27 | 200 | 24 | 8 | 5 |
+| `strong_a` | 5 | on | lost | 7 | 216 | 16 | 4 | 0 |
+| `strong_a` | 5 | off | lost | 17 | 288 | 16 | 4 | 0 |
+| `strong_a` | 6 | on | lost | -4 | 248 | 16 | 5 | 0 |
+| `strong_a` | 6 | off | won | 17 | 184 | 16 | 5 | 2 |
+| `strong_a` | 7 | on | won | 26 | 224 | 16 | 7 | 4 |
+| `strong_a` | 7 | off | won | 25 | 248 | 16 | 7 | 3 |
+| `strong_a` | 8 | on | lost | 8 | 464 | – | – | 0 |
+| `strong_a` | 8 | off | lost | 18 | 232 | – | – | 0 |
+| `strong_a` | 9 | on | won | 27 | 216 | 16 | 8 | 5 |
+| `strong_a` | 9 | off | won | 27 | 208 | 16 | 8 | 5 |
+| `strong_a` | 10 | on | won | 8 | 144 | 16 | 4 | 3 |
+| `strong_a` | 10 | off | won | 8 | 144 | 16 | 4 | 3 |
+
+</details>
+
+## Lanchester calibration: is K_ROACH = 4 right? November 30, 2026
+
+N Marines fought M Roaches for N = 1–16, M = 1–8 and seeds 1–3: 384 fights
+(`tools/lanchester_sweep.py`; raw rows in `docs/evidence/lanchester_sweep.jsonl`).
+
+- **Setup:** the fights ran on Flat64 against a passive second player, with the groups 12 map
+  units apart and the Marines using the reference FOCUS policy. DefeatRoaches can't be used,
+  because its triggers fire as soon as more units are involved than the map spawned.
+- **Outcomes:** every fight ended with one side wiped out, so there were no draws. The three seeds
+  disagreed on only 2 of the 128 (N, M) pairs.
+
+The board's rule is "attack when N² ≥ K·M²" with K = 4.
+
+| K | Prediction correct |
+|---|---|
+| 4 (RTL, `>=`) | 92.4 % |
+| 4 with a strict `>` (ties count as a loss) | 98.7 % |
+| 4.4 (unit stats) | 98.7 % |
+| 4.5 | 98.7 % |
+| 4.60–4.65 (best fit) | 99.5 % |
+
+| M Roaches | P_E = 4M^2 | Marines needed by K=4 (N >= 2M) | Observed crossover N | K consistent with crossover ((N-1)^2/M^2, N^2/M^2] | Marine wins by N (of 3 seeds) |
+|---|---|---|---|---|---|
+| 1 | 4 | 2 | 3 | (4.00, 9.00] | 1:0 2:0 3:3 4:3 5:3 6:3 7:3 8:3 9:3 10:3 11:3 12:3 13:3 14:3 15:3 16:3 |
+| 2 | 16 | 4 | 5 | (4.00, 6.25] | 1:0 2:0 3:0 4:0 5:3 6:3 7:3 8:3 9:3 10:3 11:3 12:3 13:3 14:3 15:3 16:3 |
+| 3 | 36 | 6 | 7 | (4.00, 5.44] | 1:0 2:0 3:0 4:0 5:0 6:0 7:3 8:3 9:3 10:3 11:3 12:3 13:3 14:3 15:3 16:3 |
+| 4 | 64 | 8 | 9 | (4.00, 5.06] | 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:3 10:3 11:3 12:3 13:3 14:3 15:3 16:3 |
+| 5 | 100 | 10 | 11 | (4.00, 4.84] | 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:2 12:3 13:3 14:3 15:3 16:3 |
+| 6 | 144 | 12 | 13 | (4.00, 4.69] | 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:0 12:0 13:2 14:3 15:3 16:3 |
+| 7 | 196 | 14 | 16 | (4.59, 5.22] | 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:0 12:0 13:0 14:0 15:0 16:3 |
+| 8 | 256 | 16 | >16 | – | 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:0 12:0 13:0 14:0 15:0 16:0 |
+
+The square law holds well, and for every M the crossover sits just above N = 2M. **At exactly
+N = 2M the Marines lost every time**: all 8 values of M, all 3 seeds. That is exactly where the
+`>=` comparison calls the fight a win. The tie accounts for all of K = 4's misses except
+(11, 5), (13, 6) and (15, 7), where one seed of three was lost and the true constant (~4.6) shows.
+K = 4 is therefore slightly optimistic for the Marines.
+
+Two ways to correct it, both RTL changes left for after the demo (each needs new vectors, a
+rebuild and a board check):
+
+- compare with `>` instead of `>=` (one operator, 98.7 %);
+- K = 4.5 as `(M² << 2) + (M² >> 1)` (shift-and-add, no multiplier, 98.7 %).
+
+The 8-unit hysteresis margin already applies when re-entering ATTACK. In practice, then, the
+board only misjudges the exact tie while it is already attacking.
+
 ## Known warnings and limits
 
 - Quartus warnings are expected ones: the input-only UART RX pin, permanently enabled
