@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 600" width="730" height="600" font-family="Helvetica, Arial, sans-serif">
+<title>SH-U09C5 USB-UART adapter to DE10-Lite JP1 wiring</title>
+<rect width="730" height="600" fill="#ffffff"/>
+<text x="330" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">▲ USB-Blaster connector end of the board</text>
+<text x="330" y="40" text-anchor="middle" font-size="12" fill="#59636e">GPIO (JP1), drawn as in manual Figure 3-18</text>
+<rect x="298" y="62" width="64" height="454" rx="5" fill="#1b1b1b" stroke="#666"/>
+<rect x="308" y="74" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="74" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="84" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">1</text>
+<text x="270" y="84" text-anchor="end" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#2f55c4">GPIO[0] · V10</text>
+<rect x="308" y="96" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="96" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="106" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">3</text>
+<text x="368" y="106" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">4</text>
+<rect x="308" y="118" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="118" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="128" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">5</text>
+<text x="368" y="128" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">6</text>
+<rect x="308" y="140" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="140" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="150" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">7</text>
+<text x="368" y="150" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">8</text>
+<rect x="308" y="162" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="162" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="172" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">9</text>
+<text x="368" y="172" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">10</text>
+<rect x="308" y="184" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="184" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="194" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">11</text>
+<text x="270" y="194" text-anchor="end" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#cf222e">5V</text>
+<circle cx="314" cy="190" r="10" fill="none" stroke="#cf222e" stroke-width="2.5"/>
+<rect x="308" y="206" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="206" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="216" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">13</text>
+<text x="368" y="216" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">14</text>
+<rect x="308" y="228" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="228" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="238" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">15</text>
+<text x="368" y="238" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">16</text>
+<rect x="308" y="250" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="250" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="260" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">17</text>
+<text x="368" y="260" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">18</text>
+<rect x="308" y="272" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="272" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="282" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">19</text>
+<text x="368" y="282" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">20</text>
+<rect x="308" y="294" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="294" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="304" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">21</text>
+<text x="368" y="304" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">22</text>
+<rect x="308" y="316" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="316" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="326" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">23</text>
+<text x="368" y="326" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">24</text>
+<rect x="308" y="338" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="338" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="348" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">25</text>
+<text x="368" y="348" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">26</text>
+<rect x="308" y="360" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="360" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="370" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">27</text>
+<text x="368" y="370" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">28</text>
+<rect x="308" y="382" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="382" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="392" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">29</text>
+<text x="270" y="392" text-anchor="end" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#bf8700">3.3V</text>
+<circle cx="314" cy="388" r="10" fill="none" stroke="#bf8700" stroke-width="2.5"/>
+<text x="368" y="392" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">30</text>
+<text x="388" y="392" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#1f2328">GND (alt.)</text>
+<rect x="308" y="404" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="404" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="414" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">31</text>
+<text x="368" y="414" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">32</text>
+<rect x="308" y="426" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="426" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="436" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">33</text>
+<text x="368" y="436" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">34</text>
+<rect x="308" y="448" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="448" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="458" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">35</text>
+<text x="368" y="458" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">36</text>
+<rect x="308" y="470" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="470" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="480" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">37</text>
+<text x="368" y="480" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">38</text>
+<rect x="308" y="492" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<rect x="339" y="492" width="12" height="12" fill="#d4a72c" stroke="#7a6212"/>
+<text x="292" y="502" text-anchor="end" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">39</text>
+<text x="368" y="502" font-size="11" font-family="Menlo, Consolas, monospace" fill="#59636e">40</text>
+<rect x="585" y="68" width="105" height="244" rx="8" fill="#1d3a7a"/>
+<circle cx="600" cy="90" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="94" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">VCC</text>
+<circle cx="600" cy="130" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="134" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">GND → 12</text>
+<circle cx="600" cy="170" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="174" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">TXD → 1</text>
+<circle cx="600" cy="210" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="214" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">RXD → 2</text>
+<circle cx="600" cy="250" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="254" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">RTS</text>
+<circle cx="600" cy="290" r="7" fill="#d4a72c" stroke="#7a6212"/>
+<text x="614" y="294" font-size="12" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#e8eefc">CTS</text>
+<path d="M600,90 C575,90 560,80 540,72" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,90 C575,90 560,80 540,72" fill="none" stroke="#d4511c" stroke-width="6" stroke-linecap="round"/>
+<circle cx="538" cy="71" r="10" fill="#cf222e"/><path d="M533,66 l10,10 M543,66 l-10,10" stroke="#fff" stroke-width="2.4"/>
+<path d="M600,250 C575,250 560,255 545,262" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,250 C575,250 560,255 545,262" fill="none" stroke="#f5a623" stroke-width="6" stroke-linecap="round"/>
+<path d="M600,290 C575,290 560,296 545,302" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,290 C575,290 560,296 545,302" fill="none" stroke="#f2f2f2" stroke-width="6" stroke-linecap="round"/>
+<path d="M600,130 C480,130 440,190 345,190" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,130 C480,130 440,190 345,190" fill="none" stroke="#1a1a1a" stroke-width="6" stroke-linecap="round"/>
+<path d="M600,210 C450,210 470,80 345,80" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,210 C450,210 470,80 345,80" fill="none" stroke="#13917c" stroke-width="6" stroke-linecap="round"/>
+<path d="M600,170 C430,170 420,50 330,50 Q315,50 315,80" fill="none" stroke="#555" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>
+<path d="M600,170 C430,170 420,50 330,50 Q315,50 315,80" fill="none" stroke="#2f55c4" stroke-width="6" stroke-linecap="round"/>
+<circle cx="315" cy="80" r="10" fill="#2f55c4" stroke="#fff" stroke-width="2"/>
+<text x="315" y="83.5" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#fff">1</text>
+<circle cx="345" cy="80" r="10" fill="#13917c" stroke="#fff" stroke-width="2"/>
+<text x="345" y="83.5" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#fff">2</text>
+<circle cx="345" cy="190" r="10" fill="#1a1a1a" stroke="#fff" stroke-width="2"/>
+<text x="345" y="193.5" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Menlo, Consolas, monospace" fill="#fff">12</text>
+<text x="470" y="340" font-size="11.5" fill="#59636e">VCC (dark orange): leave unconnected</text>
+<text x="470" y="357" font-size="11.5" fill="#59636e">RTS (light orange) / CTS (white): unused</text>
+<text x="470" y="390" font-size="11.5" fill="#1f2328">Blue TXD → pin 1 (FPGA uart_rx)</text>
+<text x="470" y="407" font-size="11.5" fill="#1f2328">Green RXD → pin 2 (FPGA uart_tx)</text>
+<text x="470" y="424" font-size="11.5" fill="#1f2328">Black GND → pin 12</text>
+<text x="330" y="540" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">▼ VGA connector end</text>
+<text x="20" y="572" font-size="11.5" fill="#59636e">Source: DE10-Lite User Manual §3.5, Fig. 3-18 / Table 3-7. Orientation checked by eye on the board, 2026-11-29.</text>
+<text x="20" y="589" font-size="11.5" fill="#59636e">Wire colours are for the current jumper set; the adapter silkscreen labels take precedence.</text>
+</svg>

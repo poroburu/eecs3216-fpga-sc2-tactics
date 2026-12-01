@@ -66,7 +66,8 @@ directory; it was absent from the scaffold's Git history.
 Confirmed user-supplied 3.3 V setup, actual header/package mappings, checked-in
 3.3-V LVTTL assignments, drivers/port, successful full-binary through-FPGA test,
 and successful post-reconnect framed traffic. Reproducible scripts and wiring
-are now in the repository. Wire colours were not recorded; use pin labels.
+are now in the repository. Wire colours were recorded on November 29, 2026 in
+[UART bring-up](uart-bringup.md) (blue TXD, green RXD, black GND); pin labels govern.
 
 The adapter-only checklist step is superseded by successful through-FPGA binary
 loopback and post-reconnect framed traffic, which exercise the adapter as part
