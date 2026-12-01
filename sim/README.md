@@ -29,6 +29,21 @@ It needs the Questa Starter licence listed in the Windows user variable `SALT_LI
 The vector format is one 12-bit hex word per line: `4pp` sets `SW0`, `1bb` is a request
 byte, `2bb` is an expected reply byte, `300` runs the case, and `fff` ends the file.
 
+## Host package unit tests
+
+`sim/test_sc2fpga.py` tests the demo's `host/sc2fpga` package without SC2 or a board:
+V1/V2 encode/decode round trips (including every reply flag and meta bit), CLOSEST and
+FOCUS targeting properties on random snapshots, Lanchester FSM transitions (attack,
+regroup, fallback, last stand, new-wave and reinforcement release, hysteresis, the
+zero-enemy sync frame, threshold modes), the `model` transport, and a staleness check
+that regenerates every vector set and compares it byte for byte with the committed
+`sim/vectors/*.mem` and `host/vectors/*.jsonl`.
+
+```bash
+python3 -m unittest discover -s sim -p 'test_*.py' -v   # also runs the diagnostic tests below
+python3 host/gen_vectors.py                              # refresh vectors after changing reference.py
+```
+
 ## Earlier UART diagnostic (separate build and wire contract)
 
 Use the [diagnostic contract](../docs/diagnostic-protocol.md), not the demo

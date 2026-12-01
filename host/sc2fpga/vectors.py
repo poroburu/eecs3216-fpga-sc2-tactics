@@ -74,7 +74,7 @@ def random_cases(n: int, seed: int = 3216) -> list:
 
 def trace_cases(path: Path) -> list:
     out = []
-    for k, line in enumerate(open(path)):
+    for k, line in enumerate(path.read_text().splitlines()):
         r = json.loads(line)
         s = Snapshot(k & 0xFF, r["friend"][0]["reach2"], [(f["x"], f["y"]) for f in r["friend"]][:MAX_UNITS],
                      [(e["x"], e["y"], min(255, e["hp"])) for e in r["enemy"]][:MAX_UNITS])
