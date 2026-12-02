@@ -41,7 +41,7 @@ the square lookup and multiplier became a sequential datapath for timing.
 |---|---|---|---|
 | 1 | 6 % (with p. 2) | Title, **Tier A**, all four full names and student numbers | proposal header |
 | 2 | | Abstract (goals, approach, results); introduction that **separates original modules from external sources** | list below |
-| 3 | 10 % | Block diagram, FSM state diagrams (UART/reply FSM, Lanchester squad FSM), combinational vs sequential blocks, simulations run before hardware. Use exact hardware terms, never "AI" | [walkthrough.md](walkthrough.md) §2 and §6, [how-it-works.md](how-it-works.md), `img/vga_sim_v2.png` |
+| 3 | 10 % | Block diagram, FSM state diagrams (UART/reply FSM, Lanchester squad FSM), combinational vs sequential blocks, simulations run before hardware. Use exact hardware terms, never "AI" | [walkthrough.md](walkthrough.md) §2 and §6, [how-it-works.md](how-it-works.md); VGA figure `img/vga_legend.png` (see below) |
 | 4 | 8 % | Test outcomes, **exact Quartus numbers below**, challenges and fixes | [results.md](results.md), [report-evidence.md](report-evidence.md) |
 
 **Original:** every module in `rtl/` (`uart_rx`, `uart_tx`, `frame_rx`, `frame_tx`, `target_select`,
@@ -51,6 +51,17 @@ host bridge and reference model in `host/sc2fpga/`.
 **External:** no Quartus IP cores (no PLL, ADC or RAM IP); `burnysc2` Python library; the
 DefeatRoaches map (PySC2); Claude (Anthropic) as coding assistant. `archive/` (earlier diagnostic,
 bring-up, SDK smoke test) is left out of the zip.
+
+**VGA legend figure (page 3).** Use [`img/vga_legend.png`](img/vga_legend.png) as a full-width figure
+in the VGA paragraph, and refer to it in the text ("Fig. 2 shows how to read the display"). Suggested caption:
+
+> Fig. 2. VGA output, simulated from the `VGA_R/G/B` pins (640×480 at 60 Hz). (a) Squad A attacks
+> while squad B regroups on it; the magenta crosshair is B's rally point. (b) Both squads are
+> together but weaker than the Roaches (P_AB = 36 < P_E = 64), so both fall back; the cyan
+> crosshairs are their retreat points. Numbered elements are explained in the key.
+
+If page space is tight, use panel (a) alone and keep the full key in the walkthrough
+([walkthrough.md](walkthrough.md#reading-the-vga-screen)). The same numbers work as captions in the video.
 
 **Page 4 resource numbers, from the submitted build (December 1, Quartus Prime Lite 25.1std,
 10M50DAF484C7G):**

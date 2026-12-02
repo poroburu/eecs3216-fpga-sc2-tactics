@@ -121,7 +121,8 @@ and the unit `KEY0`/`KEY1` add or remove (`SW2`).
 A V2 (`--two-squads`) frame. Squad A (squares) has 6 Marines, P_A = 36, against 3 Roaches,
 P_E = 36. That is enough on its own, so A attacks (green), and its target lines are drawn.
 Squad B (diamonds, white centre) has 3 Marines, P_B = 9, and is 7 units away. B regroups
-(yellow) on A's centroid, which the magenta crosshair marks. The banner fields `A:ATTACK` and
+(yellow) on A's centroid, which the magenta crosshair marks (every element is explained in the
+[VGA legend](walkthrough.md#reading-the-vga-screen)). The banner fields `A:ATTACK` and
 `B:REGROUP` repeat the squad states in their colours.
 
 The strength bars are labelled P_A, P_B, P_AB and P_E, with the value in decimal on the right.

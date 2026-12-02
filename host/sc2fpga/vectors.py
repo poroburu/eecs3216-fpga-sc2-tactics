@@ -273,3 +273,17 @@ def frame_corners() -> list:
     en = [(f(25), f(34.5), 145), (f(40), f(20.5), 100), (f(32.5), f(27.5), 60)]
     q.frame("arena_edges", sw, fr, [0, 0, 1, 1, 0, 1], en)
     return q.out
+
+
+def frame_fallback() -> list:
+    """One V2 frame for tb_vga_frame (docs/img/vga_sim_fallback.png): squads A and B (3 Marines each)
+    are together, P_AB = 36 < P_E = 64 (4 Roaches), so both FALLBACK: blue Marines, cyan crosshairs
+    6 map units from each squad's centroid, away from the Roach centroid."""
+    q = V2Seq("frame_fallback")
+    sw = SW_TUNED | 1                                     # FOCUS, SW1 on
+    q.frame("sync", sw, [], [], [])
+    a = [(472 + 13 * (k % 2), 440 + 13 * (k // 2)) for k in range(3)]
+    b = [(504 + 13 * (k % 2), 424 + 13 * (k // 2)) for k in range(3)]
+    roaches = [(600 + 16 * (k % 2), 488 + 16 * (k // 2), 145 - 30 * k) for k in range(4)]
+    q.frame("both_fallback", sw, a + b, [0] * 3 + [1] * 3, roaches)
+    return q.out

@@ -27,7 +27,7 @@ It needs the Questa Starter licence listed in the Windows user variable `SALT_LI
 `4pp` words), then captures the next 640×480 frame from `VGA_R/G/B` into a PPM;
 `ppm2png.py` converts it to PNG. `sim/run_vga_frame.sh <vectors.mem> <out.png>` does both in
 Questa. `docs/img/vga_sim_p0.png`/`p1.png` come from `frame_p0.mem`/`frame_p1.mem` (V1), and
-`docs/img/vga_sim_v2.png` from `frame_v2.mem` (Squad A attacking, Squad B regrouping), which
+`docs/img/vga_sim_fallback.png` and `vga_sim_corners.png` from `frame_fallback.mem` and `frame_corners.mem`; `sim/vga_legend.py` combines `vga_sim_v2.png` and `vga_sim_fallback.png` into the labelled `docs/img/vga_legend.png`. `docs/img/vga_sim_v2.png` comes from `frame_v2.mem` (Squad A attacking, Squad B regrouping), which
 `host/gen_vectors.py` generates.
 
 The vector format is one 12-bit hex word per line: `4pp` sets `SW7:0`, `1bb` is a request

@@ -115,6 +115,43 @@ specified answer, every time, in a fixed number of clocks.
 | `LEDR0` / `LEDR1` / `LEDR2` | Good frame / rejected frame (stays on) / frame dropped while busy (stays on) |
 | `HEX5:4` / `HEX3:0` | Last status code / clock cycles per decision |
 
+### Reading the VGA screen
+
+![VGA legend](img/vga_legend.png)
+
+Both frames are simulated from the board's `VGA_R/G/B` pins (`sim/tb_vga_frame.sv`; figure built by
+`sim/vga_legend.py`). The screen has three bands: the **banner** (rows 0–23), the **map** (rows
+24–419, 1.6 px per 1/16 map unit, north up) and the **strength bars** (rows 420–479).
+
+| # | Element | Meaning |
+|---|---|---|
+| 1 | Banner colour and first word | Policy: orange FOCUS, cyan CLOSEST (`SW0`); red ERROR after a rejected frame |
+| 2 | `SW1 ON` / `SW1 OFF` | Squad tactics on (green) or off (grey) |
+| 3 | `TUNED 1x` / `CAUTIOUS 2x` / `RECKLESS .5x` | Attack threshold P_T = P_E, 2·P_E (`SW3`) or P_E/2 (`SW4`) |
+| 4 | `KEY MARINE` / `KEY ROACH` | Which unit `KEY0`/`KEY1` add or remove (`SW2`) |
+| 5, 6 | `A:<state>`, `B:<state>` | Each squad's state, on the state colour (two-squad mode only) |
+| 7 | Hollow square ring | A Roach. Each Roach index has its own colour (0 red, 1 yellow, 2 magenta, 3 orange, …); a **filled centre** means at least one Marine targets it |
+| 8 | Ring with no centre | A Roach no Marine has chosen |
+| 9 | Small filled square | A squad A Marine |
+| 10 | Diamond with a white centre | A squad B Marine |
+| 11 | Dim line | A Marine's chosen target, in that Roach's colour. Drawn only for squads in ATTACK |
+| 12 | **Magenta crosshair** | **REGROUP rally point**: the centre of the other squad, where the weak squad is walking to |
+| 13 | Bars P_A, P_B, P_AB, P_E | Square-law strengths, 2 px per unit; P_A and P_B in their squad's state colour, P_E red. A bar over 255 is drawn full with a white end cap |
+| 14 | White vertical line | The attack threshold P_T (magenta at the right edge if beyond the scale) |
+| 15 | Numbers on the right | The four strengths in decimal |
+| 16 | Marine colour (two-squad mode) | Green ATTACK, yellow REGROUP, **blue FALLBACK**, orange last-stand ATTACK |
+| 17 | **Cyan crosshair** | **FALLBACK retreat point**: 6 map units from the squad's centre, away from the Roaches' centre, fixed when the retreat starts |
+| 18 | P_AB colour | Bright cyan when P_AB ≥ P_T (strong enough together), dark teal when below |
+| | Grid | One line per map unit |
+
+In one-squad mode (`tools/demo.sh watch`), every Marine is a square in the colour of the Roach it
+targets (grey if none), and there are no crosshairs or squad states.
+
+Two colour clashes to be ready for: Roach 1 is yellow like REGROUP Marines, and Roach 2 is magenta
+like the rally crosshair. Roaches are always rings; Marines and crosshairs never are. When a squad
+is in REGROUP or FALLBACK the FPGA still computes its targets (filled Roach centres), but the PC
+sends Move orders instead, so no line is drawn.
+
 ## 6. The two decisions the FPGA makes
 
 **Which Roach to shoot (`SW0`).** For each Marine and each Roach the hardware builds one 36-bit
