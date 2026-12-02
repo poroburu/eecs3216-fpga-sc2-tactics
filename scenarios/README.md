@@ -13,6 +13,11 @@ host/.venv/bin/python host/sc2_demo.py --port model --scenario scenarios/regroup
 tools/demo.sh scenario regroup_wins 1
 ```
 
+Each run prints the layout and its expected behaviour first, and ends with a `RESULT` banner
+(wave won or lost, survivors, time). The per-run summary (`EPISODE {...}`, also the last line of the
+log) has `player_input` (unit commands given in the SC2 window, not by the bot), `switch_changes`
+and `clean`. `tools/compare_regroup.py` warns about any run that is not clean.
+
 | File | Roaches (P_E) | Squad A (P_A, dx) | Squad B (P_B, dx) | Intended behaviour |
 |---|---|---|---|---|
 | `regroup_wins.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 12.5 | A is too weak alone and regroups with B; together (64) they attack |
