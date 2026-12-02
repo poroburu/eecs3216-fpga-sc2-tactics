@@ -16,7 +16,7 @@ Each member's part and likely questions are in [walkthrough.md](walkthrough.md#7
 | Marked item | Demo step |
 |---|---|
 | Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2496/2496) |
-| Squads attack / regroup / fall back; VGA bars while paused | 3 (`regroup_wins`, `SW8`) |
+| Squads attack / regroup / fall back; VGA bars while paused | 3 (`regroup_demo`, `SW8`) |
 | Same-start fights, SW1 on vs off | 3: quote the 60-run board result; regrouping did not help |
 | Corrupted packet → LEDR1, HEX5:4 = 01, next packet OK | 4 (`tools/demo.sh badframe`, checked on the board Dec 1) |
 | HEX3:0 cycles per decision | 2 |

@@ -13,7 +13,7 @@ Board controls (V2 / --two-squads):
   KEY0 add one unit   KEY1 remove one unit   KEY0+KEY1 held ~1 s: reset
 """
 from __future__ import annotations
-import argparse, asyncio, json, os, sys, textwrap, time
+import argparse, json, os, sys, textwrap, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -67,9 +67,6 @@ def parse_args(argv=None):
                     help="UART read timeout in seconds; holding SW8 (pause) longer than this drops frames")
     ap.add_argument("--window", action="store_true", help="use the visible Windows SC2 client (WSL only)")
     ap.add_argument("--realtime", action="store_true", help="play at normal game speed")
-    ap.add_argument("--speed", type=float, default=0.0,
-                    help="slow motion: run the game at this fraction of normal speed (e.g. 0.5), stepping one game "
-                         "loop at a time; decisions still every --step loops. Replaces --realtime")
     ap.add_argument("--countdown", type=float, default=0.0,
                     help="real time only: count down this many seconds before the first orders; the board is "
                          "queried throughout, so the VGA already shows the live layout during the countdown "
@@ -135,7 +132,6 @@ def make_bot_class():
             self.stats = dict(decisions=0, orders=0, errors=0, policy=None, rtt=[], cycles=0, truncated=0, edits=0)
             self.layout = scen.Layout.load(cfg.scenario) if cfg.scenario else None
             self.plan = None
-            self.last_decision = -10**9  # --speed: game loop of the last board query
             self.setup_t0 = None         # game loop when the squads were sent to their places
             self.ready = self.layout is None
             self.go_at, self.last_tick = None, 0
@@ -164,8 +160,7 @@ def make_bot_class():
                       f"this run is not a clean result", flush=True)
 
         async def on_start(self):
-            self.client.game_step = 1 if self.cfg.speed else self.cfg.step
-            self.pace0 = None            # (wall time, game loop) for --speed
+            self.client.game_step = self.cfg.step
             if self.cfg.two_squads and self.ready:
                 self._sync()
 
@@ -200,7 +195,7 @@ def make_bot_class():
         def _countdown(self) -> float:
             """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
             cfg = self.cfg
-            if cfg.countdown <= 0 or not (cfg.realtime or cfg.speed):
+            if cfg.countdown <= 0 or not cfg.realtime:
                 return 0.0
             if self.go_at is None:
                 self.go_at = time.perf_counter() + cfg.countdown
@@ -313,19 +308,8 @@ def make_bot_class():
             self.stats["edits"] += ed.n
             print(f"loop {self.state.game_loop:5d}  KEY{reply.ev_op}: {ed.label}")
 
-        async def _pace(self):
-            """--speed: hold each game loop so the game runs at cfg.speed x normal speed."""
-            now, loop = time.perf_counter(), self.state.game_loop
-            if self.pace0 is None:
-                self.pace0 = (now, loop)
-            wait = self.pace0[0] + (loop - self.pace0[1]) / (LOOPS_PER_S * self.cfg.speed) - now
-            if wait > 0:
-                await asyncio.sleep(wait)
-
         async def on_step(self, iteration: int):
             cfg = self.cfg
-            if cfg.speed:
-                await self._pace()
             self._check_input()
             if self.layout is not None and not self.ready and self.setup_t0 is None:
                 if self.plan is None:
@@ -352,10 +336,6 @@ def make_bot_class():
             if self.sc["wave"] is not None and cfg.first_wave_only:
                 await self.client.leave()
                 return
-            if cfg.speed:                # one game loop per step: decide every cfg.step loops as usual
-                if self.state.game_loop - self.last_decision < cfg.step:
-                    return
-                self.last_decision = self.state.game_loop
             marines = sorted(self.units, key=lambda u: u.tag)
             enemies = sorted(self.enemy_units, key=lambda u: u.tag)
             if not marines or not enemies:
@@ -457,7 +437,7 @@ def main(argv=None):
                 seed = args.seed + ep
                 bot = FpgaBot(link, log, args)
                 t0 = time.time()
-                res = run_game(maps.get(args.map), [Bot(Race.Terran, bot)], realtime=args.realtime and not args.speed, random_seed=seed)
+                res = run_game(maps.get(args.map), [Bot(Race.Terran, bot)], realtime=args.realtime, random_seed=seed)
                 s = bot.stats; rtt = sorted(s["rtt"]) or [0]
                 r = dict(episode=ep, seed=seed, port=args.port, policy=POLICY_NAME.get(s["policy"]),
                          score=bot.state.score.score, game_loops=bot.state.game_loop, decisions=s["decisions"],

@@ -30,6 +30,14 @@ and `clean`. `tools/compare_regroup.py` warns about any run that is not clean.
 | `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back 6 units, last stand after 28 decisions |
 | `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A |
 
+`regroup_demo.json` is for the lab demo only and is **not** part of the recorded comparison
+(`tools/compare_regroup.py` runs the three layouts above). In those three the squads start 6.5
+units apart, already close to the 5-unit "together" radius, so a regroup lasts one decision. The
+demo layout uses a per-squad `dy` (a squad's own y offset from the Roach centroid, overriding the
+layout `dy`) to start A at (dx 7, dy −3.5), out of Roach range, and B at (dx 15.5, dy +7.2), about
+14 units away: on seed 1 both squads REGROUP for 4 decisions, then attack together. It is checked
+for seed 1 only (other seeds spawn the Roaches elsewhere and some spots fall off the arena).
+
 `dx` is the distance (map units) from the Roach centroid towards the side the Marines spawned
 on. Squads stand in 3-row columns, 0.8 units apart, offset `dy` (0.5) in y from the Roaches.
 

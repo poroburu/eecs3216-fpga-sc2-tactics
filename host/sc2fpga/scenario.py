@@ -18,6 +18,9 @@ MAP_MARINES, MAP_ROACHES = 9, 4
 # x 20.0-44.9, y 19.8-35.2, a superset; keeping the old window keeps the recorded layouts unchanged.
 VIEW_X = (23.0, 42.9375)
 VIEW_Y = (22.4375, 34.75)
+VGA_X, VGA_Y = (20.0, 44.9), (19.8, 35.2)        # window vga_render draws since Dec 1 (whole arena); used
+                                                  # for the start/fallback checks. VIEW_* (the old window)
+                                                  # still sets safe_dy, so recorded layouts keep their spots
 PATH_X, PATH_Y = (22.5, 42.5), (20.5, 34.5)      # pathable DefeatRoaches arena, with half a unit of margin
 FALLBACK_STEP = 6.0                               # reference.FALLBACK_STEP / 16
 GRID = 0.8                                        # spacing of the 3-row squad formation
@@ -27,6 +30,7 @@ GRID = 0.8                                        # spacing of the 3-row squad f
 class SquadSpec:
     n: int
     dx: float           # distance from the Roach centroid towards the Marine spawn side
+    dy: float | None = None   # optional y offset from the Roach centroid for this squad only (else the layout's dy)
 
 
 @dataclass(frozen=True)
@@ -103,7 +107,7 @@ class Plan:
     checks: dict[str, tuple[float, float]] = field(default_factory=dict)   # points that must be on screen
 
     def problems(self) -> list[str]:
-        out = [f"{k} {p[0]:.2f},{p[1]:.2f} outside the VGA view" for k, p in self.checks.items() if not in_view(p)]
+        out = [f"{k} {p[0]:.2f},{p[1]:.2f} outside the VGA view" for k, p in self.checks.items() if not (VGA_X[0] <= p[0] <= VGA_X[1] and VGA_Y[0] <= p[1] <= VGA_Y[1])]
         out += [f"Marine {t} target {p[0]:.2f},{p[1]:.2f} not pathable" for t, p in self.target.items()
                 if not (PATH_X[0] <= p[0] <= PATH_X[1] and PATH_Y[0] <= p[1] <= PATH_Y[1])]
         return out
@@ -128,7 +132,7 @@ def plan(layout: Layout, marines, roaches) -> Plan:
     for sq, spec in ((0, layout.squad_a), (1, layout.squad_b)):
         if spec.n == 0:
             continue
-        pts = formation(spec.n, rc[0] + side * spec.dx, rc[1] + dy, side)
+        pts = formation(spec.n, rc[0] + side * spec.dx, rc[1] + (dy if spec.dy is None else spec.dy), side)
         pos[sq] = pts
         for pt in pts:
             p.squad_of[marines[k].tag] = sq
@@ -138,8 +142,9 @@ def plan(layout: Layout, marines, roaches) -> Plan:
     for sq, pts in pos.items():
         p.checks[f"squad {'AB'[sq]} start"] = _centroid(pts)
     # Squad A falls back alone only if B is gone; B alone only if A was wiped out before they met.
-    p.checks["squad A FALLBACK"] = fallback_point(_centroid(pos[0]), rc)
-    if len(pos) == 2:
+    if len(pos) == 1:
+        p.checks["squad A FALLBACK"] = fallback_point(_centroid(pos[0]), rc)
+    else:
         both = pos[0] + pos[1]
         mid = _centroid(both)
         p.checks["regrouped FALLBACK"] = fallback_point(mid, rc)

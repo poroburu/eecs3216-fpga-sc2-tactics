@@ -47,13 +47,17 @@ tools/demo.sh watch         # real-time SC2 window, 3 s countdown
 ## 3. The two-squad Lanchester controller (Vladislav runs the switches, Vaughn explains the screen, 2 min)
 
 ```bash
-tools/demo.sh scenario regroup_wins     # SW0 and SW1 up first
+tools/demo.sh scenario regroup_demo     # SW0 and SW1 up first
 ```
 
-Scenarios run in **slow motion (half speed)** so the regroup is easy to follow; `SPEED=0.25` slows it
-further, `SPEED=1` is normal speed. The board still decides every 8 game loops. During the 6 s
-countdown the SC2 window says in plain words what to watch for at the current `SW1` position; the
-terminal also prints the scenario numbers and the board's switch settings. The text clears at
+`regroup_demo` is laid out to make the regroup easy to see: Squad A stands below the Roaches, out
+of range, and Squad B starts in the far upper corner, about 14 map units away. (In the measured
+layouts the squads start only 6.5 units apart, already almost "together", so the regroup lasts a
+single decision and is hard to see.) It is a demo layout only; the SW1 on/off numbers come from the
+three measured layouts.
+
+During the 6 s countdown the SC2 window shows what to expect for the current `SW1` position; the
+terminal also prints the scenario description and the board's switch settings. The text clears at
 GO; from then on the VGA monitor is the display. The `CHEAT ... KillUnitByTag` chat lines come
 from removing the map's surplus units at the start of the countdown; SC2 always prints them for
 debug commands (KEY edits too) and they fade on their own. When the first wave is decided the game closes and the terminal prints a
@@ -63,15 +67,18 @@ debug commands (KEY edits too) and they fade on their own. When the first wave i
 the terminal) and the result is marked **NOT A CLEAN RUN**; KEY edits and switch flips mid-run are
 flagged the same way. Selecting units or moving the camera is fine.
 
-- Squad A (3 Marines, squares) is too weak alone against 3 Roaches: 3² = 9 < 4·3² = 36. It turns
-  **yellow (REGROUP)** and walks to squad B (diamonds); the magenta cross is its rally point.
-- Together, (3 + 5)² = 64 ≥ 36: both turn **green (ATTACK)** and engage.
+- Each squad is too weak alone against 3 Roaches: A 3² = 9 and B 5² = 25, both < 4·3² = 36. Both
+  turn **yellow (REGROUP)** and walk towards each other instead of attacking; the magenta crosses on
+  the VGA are their rally points (the other squad's centre). This lasts about 1.5 s: Marines are fast.
+- Once their centres are within 5 map units, (3 + 5)² = 64 ≥ 36: both turn **green (ATTACK)** and
+  charge together.
+- With `SW1` down (run it again): both squads attack at once; A gets there first and fights alone.
 - **Flip `SW8` up (pause)** for 2–3 seconds: the board holds its reply, the picture freezes.
   Vaughn reads the bars: P_A, P_B, P_AB, P_E with their values, the white line is the threshold,
   and the banner shows `A:` and `B:` states. Flip `SW8` down within 5 s.
 - Tap **`KEY0`** twice (`SW2` down): two Marines are added to the game, reported by the board in
   its next reply. (Shown on the board on Nov 30 in a two-squad game; rehearse it in this scenario.)
-- Say the honest result: "Regrouping works, but it lost more fights than plain attacking:
+- Say the honest result (from the measured layouts, not this demo layout): "Regrouping works, but it lost more fights than plain attacking:
   2 of 10 waves vs 10 of 10, on the board and in the model. Our enemy strength counts Roaches, not
   their health, so a half-won fight looks hopeless and the squad retreats under fire."
 

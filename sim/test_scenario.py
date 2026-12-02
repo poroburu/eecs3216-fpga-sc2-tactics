@@ -20,7 +20,7 @@ def map_units(marine_x=41.33, roach_x=26.16, roach_y0=23.84):
 class LayoutTests(unittest.TestCase):
     def test_committed_layouts_load(self):
         names = sorted(p.stem for p in (ROOT / "scenarios").glob("*.json"))
-        self.assertEqual(names, ["both_weak", "regroup_wins", "strong_a"])
+        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wins", "strong_a"])
         for n in names:
             lay = sc.Layout.load(ROOT / f"scenarios/{n}.json")
             self.assertEqual(lay.name, n)
@@ -70,6 +70,18 @@ class PlanTests(unittest.TestCase):
         far = sc.Layout("far", 3, sc.SquadSpec(3, 6.5), sc.SquadSpec(5, 20.0))
         ms, rs = map_units()
         self.assertTrue(any("not pathable" in w or "outside" in w for w in sc.plan(far, ms, rs).problems()))
+
+
+    def test_demo_layout_squads_apart_and_clean(self):
+        """regroup_demo: per-squad dy puts A and B far apart (more than the 5-unit "together" radius
+        plus a visible walk), every spot pathable, everything on the VGA."""
+        lay = sc.Layout.load(ROOT / "scenarios/regroup_demo.json")
+        ms, rs = map_units()
+        p = sc.plan(lay, ms, rs)
+        self.assertEqual(p.problems(), [])
+        ca, cb = (sc._centroid([p.target[t] for t in p.target if p.squad_of[t] == q]) for q in (0, 1))
+        self.assertGreater(((ca[0] - cb[0]) ** 2 + (ca[1] - cb[1]) ** 2) ** 0.5, 12)
+        self.assertAlmostEqual(ca[1] - p.roach_c[1], lay.squad_a.dy)
 
 
 class GeometryTests(unittest.TestCase):

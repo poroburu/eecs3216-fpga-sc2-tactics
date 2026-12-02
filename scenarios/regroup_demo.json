@@ -1,0 +1,21 @@
+{
+  "name": "regroup_demo",
+  "description": "Demo layout (not in the recorded comparison): Squad A (3 Marines, P_A 9) stands below-right of the Roaches, out of range; Squad B (5, P_B 25) starts in the far upper corner, about 14 units from A. 3 Roaches (P_E 36).",
+  "expect": "SW1 on: both squads are too weak alone (9 and 25 < 36), so both REGROUP towards each other until within 5 units, then attack together (P_AB 64). SW1 off: both attack at once and A fights alone first.",
+  "screen": {
+    "on": "Each squad is too weak to beat the Roaches alone. Watch both squads turn yellow and walk towards each other instead of attacking. As soon as they meet, they are strong enough and charge the Roaches together.",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away. Squad A is closer, so it reaches the Roaches first and fights alone while Squad B is still walking."
+  },
+  "roaches": 3,
+  "squad_a": {
+    "n": 3,
+    "dx": 7.0,
+    "dy": -3.5
+  },
+  "squad_b": {
+    "n": 5,
+    "dx": 15.5,
+    "dy": 7.2
+  },
+  "dy": 0.5
+}
