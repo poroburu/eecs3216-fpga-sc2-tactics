@@ -24,7 +24,6 @@ from sc2fpga.transport import open_transport, LinkError                         
 from sc2fpga.inputs import InputWatch                                               # noqa: E402
 
 POLICY_NAME = {0: "CLOSEST", 1: "FOCUS"}
-RESULT_HOLD_S = 6.0       # real time: how long the result banner stays on screen before leaving
 LOOPS_PER_S = 22.4        # SC2 "faster" game speed
 
 
@@ -66,8 +65,6 @@ def parse_args(argv=None):
                          "queried throughout, so the VGA already shows the live layout during the countdown "
                          "(with --scenario the countdown runs before the squads are placed)")
     ap.add_argument("--quiet", action="store_true")
-    ap.add_argument("--result-hold", type=float, default=RESULT_HOLD_S,
-                    help="real time with --first-wave-only: seconds the result stays on screen before leaving")
     ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
     a = ap.parse_args(argv)
     if a.scenario:
@@ -136,10 +133,8 @@ def make_bot_class():
             self.watch = InputWatch()
             self.sw_seen: set[tuple] = set()     # (SW0, SW1, SW3, SW4) positions seen after setup
             self.sw1 = None
-            self.last_reply = None
+            self.params = ""          # switch settings read from the board before the scenario starts
             self.intro_shown = False
-            self.result_lines: list[str] | None = None
-            self.result_until = None
 
         def do(self, action, *args, **kwargs):
             """Every unit command the bot sends passes here; record it so player input can be told apart."""
@@ -169,38 +164,32 @@ def make_bot_class():
                 reply, _ = self.link.query(Snapshot(self.snap_id, 0, [], [], squads=[]))
                 if reply.is_v2:
                     self.sw1 = reply.regroup_en
+                    self.params = (f"{POLICY_NAME[reply.policy]}   SW1 {'ON' if reply.regroup_en else 'OFF'}   "
+                                   f"{ {'TUNED': 'TUNED 1x', 'CAUTIOUS': 'CAUTIOUS 2x', 'RECKLESS': 'RECKLESS 0.5x'}[mode_name(reply)] }")
             except (LinkError, ValueError) as e:
                 print(f"sync frame failed: {e}")
                 self.link.flush()
 
         def _intro(self):
-            """Scenario only: say what is about to happen, in the terminal once and on screen while counting down."""
+            """Scenario only: name, description, board settings and expected behaviour; printed once in the
+            terminal and drawn in the SC2 window together with the countdown (nothing is drawn after GO)."""
             lay = self.layout
             exp = expectation(lay, self.sw1)
-            sw = "" if self.sw1 is None else f" (SW1 {'ON' if self.sw1 else 'OFF'})"
             if not self.intro_shown:
                 self.intro_shown = True
                 if not self.cfg.quiet:
-                    print(banner([f"SCENARIO {lay.name}{sw}", *textwrap.wrap(lay.description, 76),
-                                  *textwrap.wrap(f"Expect: {exp}", 76)]), flush=True)
+                    print(banner([f"SCENARIO {lay.name}", *([f"Board: {self.params}"] if self.params else []),
+                                  *textwrap.wrap(lay.description, 76), *textwrap.wrap(f"Expect: {exp}", 76)]), flush=True)
             y = 0.16
-            self.client.debug_text_screen(f"Scenario: {lay.name}{sw}", (0.22, y), (255, 255, 0), 26)
+            self.client.debug_text_screen(f"Scenario: {lay.name}", (0.22, y), (255, 255, 0), 26)
             y += 0.05
+            if self.params:
+                self.client.debug_text_screen(self.params, (0.22, y), (255, 255, 0), 16); y += 0.04
             for line in textwrap.wrap(lay.description, 64):
                 self.client.debug_text_screen(line, (0.22, y), (255, 255, 255), 16); y += 0.03
             y += 0.01
             for line in textwrap.wrap(f"Expect: {exp}", 64):
                 self.client.debug_text_screen(line, (0.22, y), (120, 220, 255), 16); y += 0.03
-
-        def _caption(self):
-            """Scenario only: a one-line status at the top of the SC2 window while the scenario runs."""
-            r = self.last_reply
-            if r is None or not r.is_v2:
-                return
-            self.client.debug_text_screen(
-                f"{self.layout.name}   SW1 {'ON' if r.regroup_en else 'OFF'}   A: {state_label(r.state_a, r.last_a)}"
-                f"   B: {state_label(r.state_b, r.last_b)}   P_AB {r.p_ab} vs P_E {r.p_e}",
-                (0.22, 0.08), (255, 255, 255), 16)
 
         def _countdown(self) -> float:
             """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
@@ -291,17 +280,8 @@ def make_bot_class():
                        f"{self.stats['edits']} KEY unit edit(s)" if self.stats["edits"] else "",
                        "switches changed during the run" if c["switch_changes"] else ""]
                 lines.append("NOT A CLEAN RUN: " + ", ".join(w for w in why if w))
-            self.result_lines = lines
-            self.result_until = time.perf_counter() + self.cfg.result_hold
             if not self.cfg.quiet:
                 print(banner(lines), flush=True)
-
-        def _show_result(self):
-            won = self.sc["wave"] == "won"
-            self.client.debug_text_screen(self.result_lines[0].split(": ", 1)[1], (0.22, 0.30),
-                                          (80, 255, 80) if won else (255, 80, 80), 28)
-            for i, line in enumerate(self.result_lines[1:]):
-                self.client.debug_text_screen(line, (0.22, 0.36 + 0.04 * i), (255, 160, 0), 20)
 
         async def on_end(self, game_result):
             if self.layout is not None and self.ready and self.sc["wave"] is None:
@@ -330,10 +310,6 @@ def make_bot_class():
                     if self.sw1 is None:
                         self._sync()             # reads SW1 for the introduction
                     self._intro()                # stays on screen through the countdown
-                elif self.result_lines and time.perf_counter() < self.result_until:
-                    self._show_result()
-                elif self.ready:
-                    self._caption()
             if not self.ready:
                 # Scenario: count down before the squads are placed. Once placed, Squad A stands within
                 # firing range and idle units fight on their own, so a countdown after setup is not a pause.
@@ -352,8 +328,6 @@ def make_bot_class():
                 else:
                     self.kept_alive = sum(1 for m in self.units if m.tag in self.plan.target)
             if self.sc["wave"] is not None and cfg.first_wave_only:
-                if cfg.realtime and time.perf_counter() < self.result_until:
-                    return               # keep the result on screen for a few seconds
                 await self.client.leave()
                 return
             marines = sorted(self.units, key=lambda u: u.tag)
@@ -394,7 +368,6 @@ def make_bot_class():
                 self.link.flush()
                 return
 
-            self.last_reply = reply
             if reply.is_v2:
                 self.sw1 = reply.regroup_en
             if self.layout is not None and self.sc["wave"] is None:
