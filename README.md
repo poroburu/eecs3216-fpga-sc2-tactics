@@ -79,8 +79,10 @@ scripts belong in `scripts/`; existing demo `tools/` paths are preserved.
 
 ## Course dates and credits
 
-Proposal: **November 13, 2026, 23:59**. Live demo: **December 2, 16:00–18:50**.
-Final report/code: **December 2, 23:59**. Team names/IDs remain to be filled in.
+Proposal: **November 13, 2026, 23:59**. Live demo: **December 2 or 3** in your assigned lab
+section, LAS 1004 (60 %). Final report, video and code zip: **Friday, December 4, 23:59** on eClass
+(40 %); these dates replace the December 2 deadline in the project PDF. See the
+[submission checklist](docs/submission.md).
 
 Credit algorithm sources, SDK/library code, map assets and generated IP separately
 from the team's implementation. See [references](docs/references.md). A license

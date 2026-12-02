@@ -108,8 +108,8 @@ measured; run it yourselves before showing it.
 
 Say what the dry run proved: 2,496 frames over the real UART, every byte matching the
 independent reference, also in Verilator and Questa. Then point at the Quartus figures in
-[results.md](results.md): 18,416 LEs, 5,788 registers, 88 embedded 9-bit multiplier
-elements, +4.092 ns setup slack at 50 MHz.
+[results.md](results.md): 20,182 LEs, 5,900 registers, 280 memory bits, 88 embedded
+9-bit multiplier elements, 0 PLLs, +3.376 ns setup slack at 50 MHz.
 
 ## Pausing with SW8
 

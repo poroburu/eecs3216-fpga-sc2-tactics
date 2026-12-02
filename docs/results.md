@@ -12,22 +12,24 @@
 
 ## Synthesis (Quartus, `quartus/sc2fpga`)
 
-The current demo build is the two-squad Lanchester design from PR #12. It was rebuilt on
-November 30, 2026; the full report is in
-[`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt).
+The current demo build is the two-squad Lanchester design from PR #12 with the labelled VGA
+display (`rtl/vga_text.sv`). Recompiled from commit `2ff8e13` on December 1, 2026 with the same
+figures as the November 30 labelled build; the full report is in
+[`evidence/sc2fpga-vga-labels-fit-and-timing.txt`](evidence/sc2fpga-vga-labels-fit-and-timing.txt).
+**These are the numbers to quote on report page 4.** The unlabelled Nov 30 build
+([`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt)) is superseded.
 
-| Resource | Nov 30 (Lanchester, PR #12) | Nov 8 (targeting only) |
-|---|---|---|
-| Logic elements | 18,416 / 49,760 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
-| Registers | 5,788 | 4,194 |
-| Embedded multiplier 9-bit elements | 88 / 288 | 68 (4 for distances, 64 for 16 VGA target lines) |
-| Memory bits | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
-| PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 |
-| Pins | 121 / 360 | 121 |
-| Timing at 50 MHz | setup slack **+4.092 ns** (slow 85 °C); worst hold slack +0.118 ns (fast 0 °C); no failing paths | +4.283 ns setup, +0.109 ns hold |
+| Resource | Dec 1 (submitted build, `2ff8e13`) | Nov 30 (Lanchester, no labels) | Nov 8 (targeting only) |
+|---|---|---|---|
+| Logic elements | **20,182 / 49,760 (41 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
+| Registers | 5,900 | 5,788 | 4,194 |
+| Embedded multiplier 9-bit elements | 88 / 288 | 88 | 68 (4 for distances, 64 for 16 VGA target lines) |
+| Memory bits | 280 (font ROM) | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
+| PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 | 0 |
+| Pins | 121 / 360 | 121 | 121 |
+| Timing at 50 MHz | setup slack **+3.376 ns** (slow 85 °C); worst hold slack +0.134 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
 
-With the labelled VGA display (`rtl/vga_text.sv`): 20,182 LEs, 5,900 registers, 280 memory bits,
-setup slack +3.376 ns, hold +0.134 ns, no critical warnings
+No critical warnings in the December 1 compile.
 ([`evidence/sc2fpga-vga-labels-fit-and-timing.txt`](evidence/sc2fpga-vga-labels-fit-and-timing.txt)).
 
 ## Correctness
