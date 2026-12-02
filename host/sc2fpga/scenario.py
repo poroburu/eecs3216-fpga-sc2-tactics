@@ -44,13 +44,17 @@ class Layout:
     expect: str = ""
     screen_on: str = ""     # plain-language expectation shown in the SC2 window, SW1 on / off
     screen_off: str = ""
+    reinforce_loop: int | None = None   # scheduled reinforcement, identical with SW1 on and off: at this
+    reinforce_n: int = 0                # many game loops after the start, add reinforce_n Marines to the
+                                        # smaller squad (tie: A) at its centroid, as a KEY0 press would
 
     @staticmethod
     def load(path: str | Path) -> "Layout":
         d = json.loads(Path(path).read_text())
         lay = Layout(d["name"], int(d["roaches"]), SquadSpec(**d["squad_a"]), SquadSpec(**d["squad_b"]),
                      float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""),
-                     d.get("screen", {}).get("on", ""), d.get("screen", {}).get("off", ""))
+                     d.get("screen", {}).get("on", ""), d.get("screen", {}).get("off", ""),
+                     d.get("reinforce", {}).get("loop"), int(d.get("reinforce", {}).get("n", 0)))
         lay.validate()
         return lay
 
@@ -59,6 +63,8 @@ class Layout:
             raise ValueError(f"{self.name}: roaches must be 1..{MAP_ROACHES} (map-spawned units only)")
         if self.squad_a.n < 1 or self.squad_b.n < 0 or self.squad_a.n + self.squad_b.n > MAP_MARINES:
             raise ValueError(f"{self.name}: need 1..{MAP_MARINES} Marines in total, squad A non-empty")
+        if self.reinforce_loop is not None and not (self.reinforce_loop > 0 and 1 <= self.reinforce_n <= 7):
+            raise ValueError(f"{self.name}: reinforce needs loop > 0 and n 1..7")
 
 
 def in_view(p) -> bool:

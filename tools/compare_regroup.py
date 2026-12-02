@@ -16,7 +16,8 @@ from pathlib import Path
 from statistics import mean
 
 ROOT = Path(__file__).resolve().parent.parent
-LAYOUTS = ["regroup_wins", "both_weak", "strong_a"]
+LAYOUTS = ["regroup_wins", "both_weak", "strong_a", "regroup_wide", "regroup_wide_4", "safe_hold"]
+# pre-registered on December 2, 2026 with their predictions in scenarios/README.md, before any run
 
 
 def run(port, layout, sw1, seeds, py):
@@ -37,25 +38,37 @@ def fmt(v, d=1):
     return "–" if v is None else f"{v:.{d}f}"
 
 
+def _m(rs, key, d=1):
+    v = [r[key] for r in rs if r.get(key) is not None]
+    return fmt(mean(v), d) if v else "–"
+
+
 def report(rows):
-    out = ["| Layout | SW1 | Runs | Waves won | Survivors when together | Survivors at end | Score | Length (loops) | Runs with an off-screen rally point |",
-           "|---|---|---|---|---|---|---|---|---|"]
-    for lay in LAYOUTS:
+    lays = [l for l in LAYOUTS if any(r["scenario"] == l for r in rows)]
+    out = ["| Layout | SW1 | Runs | Won / held / lost | Survivors when together | Survivors at end | Marines lost before both squads in contact | Decisions with one squad fighting alone | Roaches killed | Roach HP dealt | Score | Length (loops) | Off-screen rally point |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for lay in lays:
         for sw1 in (1, 0):
             rs = [r for r in rows if r["scenario"] == lay and r["sw1"] == sw1]
             if not rs:
                 continue
             tog = [r["survivors_together"] for r in rs if r["survivors_together"] is not None]
-            out.append(f"| `{lay}` | {'on' if sw1 else 'off'} | {len(rs)} | {sum(r['wave'] == 'won' for r in rs)} | "
+            whl = "/".join(str(sum(r["wave"] == w for r in rs)) for w in ("won", "held", "lost"))
+            lbb = [r for r in rs if "lost_before_both" in r]
+            out.append(f"| `{lay}` | {'on' if sw1 else 'off'} | {len(rs)} | {whl} | "
                        f"{fmt(mean(tog)) if tog else '–'} ({len(tog)}/{len(rs)}) | {fmt(mean(r['survivors_end'] for r in rs))} | "
+                       f"{_m(rs, 'lost_before_both')} ({sum(r.get('lost_before_both') is not None for r in lbb)}/{len(lbb)}) | "
+                       f"{_m(rs, 'solo_decisions')} | {_m(rs, 'roaches_killed')} | {_m(rs, 'roach_hp_dealt', 0)} | "
                        f"{fmt(mean(r['scenario_score'] for r in rs))} | {fmt(mean(r['wave_loops'] for r in rs), 0)} | "
                        f"{sum(r['rally_offscreen'] > 0 for r in rs)} |")
-    out += ["", "| Layout | Seed | SW1 | Wave | Score | Loops | Together at loop | Survivors together | Survivors end |",
-            "|---|---|---|---|---|---|---|---|---|"]
+    g = lambda r, k: "–" if r.get(k) is None else r[k]
+    out += ["", "| Layout | Seed | SW1 | Wave | Score | Loops | Together at loop | Survivors together | Survivors end | Contact A / B (loop) | Lost before both | Alone decisions | Roaches killed | States seen |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=lambda r: (LAYOUTS.index(r["scenario"]), r["seed"], -r["sw1"])):
         out.append(f"| `{r['scenario']}` | {r['seed']} | {'on' if r['sw1'] else 'off'} | {r['wave']} | {r['scenario_score']} | "
-                   f"{r['wave_loops']} | {r['together_loop'] if r['together_loop'] is not None else '–'} | "
-                   f"{r['survivors_together'] if r['survivors_together'] is not None else '–'} | {r['survivors_end']} |")
+                   f"{r['wave_loops']} | {g(r, 'together_loop')} | {g(r, 'survivors_together')} | {r['survivors_end']} | "
+                   f"{g(r, 'contact_a')} / {g(r, 'contact_b')} | {g(r, 'lost_before_both')} | {g(r, 'solo_decisions')} | "
+                   f"{g(r, 'roaches_killed')} | {', '.join(r.get('states_seen') or []) or '–'} |")
     return "\n".join(out)
 
 

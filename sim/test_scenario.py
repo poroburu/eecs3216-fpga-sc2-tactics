@@ -20,10 +20,19 @@ def map_units(marine_x=41.33, roach_x=26.16, roach_y0=23.84):
 class LayoutTests(unittest.TestCase):
     def test_committed_layouts_load(self):
         names = sorted(p.stem for p in (ROOT / "scenarios").glob("*.json"))
-        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wins", "state_tour", "strong_a"])
+        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wide", "regroup_wide_4", "regroup_wins", "safe_hold", "state_tour", "strong_a"])
         for n in names:
             lay = sc.Layout.load(ROOT / f"scenarios/{n}.json")
             self.assertEqual(lay.name, n)
+
+    def test_new_comparison_layouts_plan_cleanly(self):
+        for n in ("regroup_wide", "regroup_wide_4", "safe_hold"):
+            lay = sc.Layout.load(ROOT / f"scenarios/{n}.json")
+            for kw in ({}, dict(marine_x=27.5, roach_x=41.86), dict(roach_y0=29.0)):
+                with self.subTest(n=n, kw=kw):
+                    self.assertEqual(sc.plan(lay, *map_units(**kw)).problems(), [])
+        self.assertEqual((sc.Layout.load(ROOT / "scenarios/safe_hold.json").reinforce_loop,
+                          sc.Layout.load(ROOT / "scenarios/safe_hold.json").reinforce_n), (240, 3))
 
     def test_invalid_layouts_rejected(self):
         bad = [dict(roaches=5, squad_a=dict(n=3, dx=6), squad_b=dict(n=3, dx=14)),

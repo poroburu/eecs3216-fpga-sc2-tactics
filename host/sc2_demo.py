@@ -137,7 +137,11 @@ def make_bot_class():
             self.go_at, self.last_tick = None, 0
             self.sc = dict(scenario=self.layout.name if self.layout else None, wave=None, wave_loops=None,
                            together_loop=None, survivors_together=None, survivors_end=None,
-                           scenario_score=None, rally_offscreen=0, setup_warnings=[])
+                           scenario_score=None, rally_offscreen=0, setup_warnings=[],
+                           contact_a=None, contact_b=None, lost_before_both=None, solo_decisions=0,
+                           roaches_killed=None, roach_hp_dealt=None, states_seen=[], reinforced_loop=None,
+                           marines_end=None)
+            self.roach_hp0, self.roach_vis = 0, {}   # layout Roaches: total HP at the start, last seen HP
             self.watch = InputWatch()
             self.sw_seen: set[tuple] = set()     # (SW0, SW1, SW3, SW4) positions seen after setup
             self.sw1 = None
@@ -265,6 +269,9 @@ def make_bot_class():
             self._sync()
             self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
             self.kept_alive = self.n_start = len(kept)
+            self.reinf_alive = 0
+            self.roach_vis = {u.tag: u.health for u in self.enemy_units if u.tag in self.plan.roach_tags}
+            self.roach_hp0 = sum(self.roach_vis.values())
             if not self.cfg.quiet:
                 print(f"loop {loop:5d}  scenario {self.layout.name} ready: side {self.plan.side:+d}, "
                       f"roaches at {self.plan.roach_c[0]:.1f},{self.plan.roach_c[1]:.1f}")
@@ -277,13 +284,22 @@ def make_bot_class():
         def _wave_done(self, result: str):
             if self.sc["wave"] is not None:
                 return
+            # won: every layout Roach died; lost: no Marine left; held: the map timer ended the round
+            # with Marines alive (a safe hold), so neither side won the wave.
+            alive = self.kept_alive if result != "lost" else 0
+            nr = len(self.plan.roach_tags)
+            vis = {} if result == "won" else self.roach_vis
             self.sc.update(wave=result, wave_loops=self.state.game_loop - self.loop0,
                            scenario_score=self.state.score.score - self.score0,
-                           survivors_end=self.kept_alive if result == "won" else 0, **self._clean())
+                           survivors_end=alive, roaches_killed=nr - len(vis),
+                           roach_hp_dealt=max(0, self.roach_hp0 - sum(vis.values())),
+                           marines_end=(alive + self.reinf_alive) if result != "lost" else 0, **self._clean())
             secs = self.sc["wave_loops"] / LOOPS_PER_S
             sw = "" if self.sw1 is None else f"SW1 {'ON' if self.sw1 else 'OFF'}: "
-            head = (f"WAVE WON in {secs:.0f} s: {self.kept_alive} of {self.n_start} Marines survived" if result == "won"
-                    else f"WAVE LOST after {secs:.0f} s: no Marines left")
+            head = {"won": f"WAVE WON in {secs:.0f} s: {alive} of {self.n_start} Marines survived",
+                    "held": f"WAVE NOT DECIDED after {secs:.0f} s: the map timer ended the round with "
+                            f"{alive} of {self.n_start} Marines holding safely",
+                    "lost": f"WAVE LOST after {secs:.0f} s: no Marines left"}[result]
             lines = [f"RESULT {self.layout.name}: {sw}{head}"]
             c = self.sc
             if not c["clean"]:
@@ -296,9 +312,50 @@ def make_bot_class():
 
         async def on_end(self, game_result):
             if self.layout is not None and self.ready and self.sc["wave"] is None:
-                self._wave_done("lost")
+                # DefeatRoaches reports Victory when its timer runs out, Defeat when every Marine died
+                self._wave_done("held" if str(game_result).endswith("Victory") and self.kept_alive else "lost")
             elif self.layout is not None and not self.ready and not self.cfg.quiet:
                 print(banner([f"RESULT {self.layout.name}: the game ended before the scenario was set up"]), flush=True)
+
+        def _contact(self, fr, reach, reply):
+            """Piecemeal fighting, measured from positions: a squad is in contact when one of its Marines
+            is within attack reach of a living Roach. Records when each squad first made contact, how
+            many Marines were lost before both had, and decisions with exactly one squad in contact."""
+            sq = fr.snapshot.squads or [0] * len(fr.marines)
+            alive, con = [0, 0], [False, False]
+            for m, s in zip(fr.marines, sq):
+                alive[s] += 1
+                if not con[s] and any((m.position.x - e.position.x) ** 2 + (m.position.y - e.position.y) ** 2
+                                      <= reach * reach for e in fr.enemies):
+                    con[s] = True
+            t = self.state.game_loop - self.loop0
+            c = self.sc
+            for s, k in ((0, "contact_a"), (1, "contact_b")):
+                if con[s] and c[k] is None:
+                    c[k] = t
+            if c["lost_before_both"] is None and c["contact_a"] is not None and c["contact_b"] is not None:
+                c["lost_before_both"] = self.n_start - sum(1 for m in fr.marines if m.tag in self.plan.target)
+            if alive[0] and alive[1] and con[0] != con[1]:
+                c["solo_decisions"] += 1
+            seen = set(c["states_seen"])
+            for st, last in ((reply.state_a, reply.last_a), (reply.state_b, reply.last_b)):
+                seen.add("LAST STAND" if last else {SQ_REGROUP: "REGROUP", SQ_FALLBACK: "FALLBACK"}.get(st, "ATTACK"))
+            c["states_seen"] = sorted(seen)
+
+        async def _reinforce(self, marines, squads):
+            """The layout's scheduled reinforcement (same with SW1 on and off): reinforce_n Marines join the
+            smaller squad (tie: A) at its centroid, like a KEY0 press, but not counted as a KEY edit."""
+            cnt = [sum(1 for s in squads if s == k) for k in (0, 1)]
+            sq = 0 if cnt[0] <= cnt[1] or cnt[1] == 0 else 1
+            pts = [(m.position.x, m.position.y) for m, s in zip(marines, squads) if s == sq] or \
+                  [(m.position.x, m.position.y) for m in marines]
+            at = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+            await self.client.debug_create_unit([[UnitTypeId.MARINE, self.layout.reinforce_n, Point2(at), 1]])
+            self.squads.expect_added(self.layout.reinforce_n, sq)
+            self.sc["reinforced_loop"] = self.state.game_loop - self.loop0
+            if not self.cfg.quiet:
+                print(f"loop {self.state.game_loop:5d}  scheduled reinforcement: +{self.layout.reinforce_n} Marines "
+                      f"to squad {'AB'[sq]} at {at[0]:.1f},{at[1]:.1f}")
 
         async def _apply_edit(self, reply, marines, enemies, squads=None):
             """Apply KEY0/KEY1 unit edits reported by the board using SC2 debug commands."""
@@ -334,6 +391,10 @@ def make_bot_class():
                     self._wave_done("won")
                 else:
                     self.kept_alive = sum(1 for m in self.units if m.tag in self.plan.target)
+                    self.reinf_alive = sum(1 for m in self.units if m.tag not in self.plan.target)
+                    vis = {u.tag: u.health for u in self.enemy_units if u.tag in self.plan.roach_tags}
+                    if vis:
+                        self.roach_vis = vis
             if self.sc["wave"] is not None and cfg.first_wave_only:
                 await self.client.leave()
                 return
@@ -353,6 +414,11 @@ def make_bot_class():
                 for m, pt in zip(marines, split_points(marines, squads)):
                     m.move(Point2(pt))
                 return
+
+            if (self.layout is not None and self.layout.reinforce_loop is not None and self.sc["wave"] is None
+                    and self.sc["reinforced_loop"] is None
+                    and self.state.game_loop - self.loop0 >= self.layout.reinforce_loop):
+                await self._reinforce(marines, squads)
 
             # Scenarios count down before setup (see above); plain games count down here, querying the board.
             hold = self._countdown() if self.layout is None else 0.0
@@ -379,6 +445,7 @@ def make_bot_class():
                 self.sw1 = reply.regroup_en
             if self.layout is not None and self.sc["wave"] is None:
                 self.sw_seen.add((reply.policy, reply.regroup_en, reply.cautious, reply.reckless))
+                self._contact(fr, reach, reply)
             st = self.stats
             st["decisions"] += 1; st["rtt"].append(rtt); st["cycles"] = max(st["cycles"], reply.cycles)
             st["policy"] = reply.policy

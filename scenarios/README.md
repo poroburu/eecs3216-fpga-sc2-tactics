@@ -30,12 +30,49 @@ and `clean`. `tools/compare_regroup.py` warns about any run that is not clean.
 | `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back out of range; cornered (or after 56 decisions): last stand |
 | `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A |
 
+### Added December 2, with predictions written before any run
+
+SW1's intent: use the square law to avoid fighting piecemeal. A squad too weak alone joins the
+other before engaging (REGROUP); when even together they are too weak, they leave Roach range and
+hold safely (FALLBACK) until reinforcements make them strong enough; cornered, they fight (last
+stand). `SW0` = FOCUS, `SW3`/`SW4` down, seeds 1–10, first wave only, model and board, every run
+reported. Geometry may only be changed to clear setup warnings, never to improve a result.
+
+| File | Roaches (P_E) | Squad A (P_A, dx) | Squad B (P_B, dx) | Tests |
+|---|---|---|---|---|
+| `regroup_wide.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 15.0 | REGROUP across a real gap (9 units): no piecemeal contact |
+| `regroup_wide_4.json` | 3 (36) | 3 (9), 6.0 | 4 (16), 15.0 | the same with 7 Marines, near the smallest force that wins (calibration: 3 Roaches beat 6 Marines, lose to 7) |
+| `safe_hold.json` | 4 (64) | 3 (9), 8.5 | 3 (9), 13.0 | REGROUP, FALLBACK into a safe hold, then +3 Marines at loop 240 (both SW1 settings) → ATTACK |
+
+Predictions (what counts as SW1 doing its job):
+
+1. **`regroup_wide`, `regroup_wide_4`**: with SW1 off, A makes contact first and fights alone for
+   several decisions; with SW1 on, A walks back to B (B holds) and they reach the Roaches together.
+   **SW1 works if, with it on, there are fewer decisions with one squad fighting alone and fewer
+   Marines lost before both squads are in contact.** Whether that also wins more waves is a separate
+   question: we expect SW1 on to win at least as many waves as off on `regroup_wide_4` (where losses
+   before B arrives should matter most), and not necessarily more on `regroup_wide` (8 Marines have
+   margin to spare).
+2. **`safe_hold`**: SW1 on regroups, holds out of range with all 6 Marines alive until loop 240, then
+   attacks with 9 (P_AB 81 ≥ 64 + 8). SW1 off attacks at once (36 vs 64) and is expected to be wiped
+   out before the reinforcement arrives. **SW1 works if, with it on, more waves are won (or held)
+   than with it off.**
+3. **Controls** (`regroup_wins`, `both_weak`, `strong_a`) keep their earlier roles: the cost of
+   waiting when help is already close; too weak even together (retreat only delays the loss, or the
+   squads hold until the map timer); and a squad strong enough alone attacks at once.
+
+Measures (`tools/compare_regroup.py`): waves won / held (map timer ended the round with Marines
+holding safely) / lost; survivors; Marines lost before both squads are in contact; decisions with
+exactly one squad in contact (a squad is in contact when one of its Marines is within attack reach
+of a living Roach); Roaches killed and Roach HP dealt; score and length. The cornered last stand is
+checked by the directed simulation case `cornered_last_stand`, not by a scripted game.
+
 `state_tour.json` (3 + 3 Marines, apart and out of range, vs 4 Roaches) is the second demo
 layout: REGROUP, then FALLBACK into a safe hold, then KEY0 reinforcements make both squads ATTACK
 (see `docs/demo.md` step 3). It is not in the comparison either.
 
 `regroup_demo.json` is for the lab demo only and is **not** part of the recorded comparison
-(`tools/compare_regroup.py` runs the three layouts above). In those three the squads start 6.5
+(`tools/compare_regroup.py` runs the six comparison layouts). In the three original layouts the squads start 6.5
 units apart, already close to the 5-unit "together" radius, so a regroup lasts one decision. The
 demo layout uses a per-squad `dy` (a squad's own y offset from the Roach centroid, overriding the
 layout `dy`) to start A at (dx 7, dy −3.5), out of Roach range, and B at (dx 15.5, dy +7.2), about

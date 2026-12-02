@@ -1,0 +1,13 @@
+{
+  "name": "regroup_wide_4",
+  "description": "As regroup_wide, but Squad B has 4 Marines (P_B 16): together 7 Marines (P_AB 49) against 3 Roaches (P_E 36), close to the smallest force that wins.",
+  "expect": "SW1 on: A walks back to B (B holds); together (49 >= 36) they attack. SW1 off: A arrives alone (9 vs 36); losing Marines before B arrives should cost the wave more often than with 3 + 5.",
+  "screen": {
+    "on": "Squad A, at the front, is too weak alone and Squad B is far behind. Together they are only just strong enough, so every Marine counts. Watch A turn back (yellow) and walk to B; they attack only once they are together.",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away. Squad A reaches the Roaches alone and fights on its own until Squad B arrives, and together they are only just strong enough."
+  },
+  "roaches": 3,
+  "squad_a": {"n": 3, "dx": 6.0},
+  "squad_b": {"n": 4, "dx": 15.0},
+  "dy": 0.5
+}

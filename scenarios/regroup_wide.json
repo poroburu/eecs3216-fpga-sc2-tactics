@@ -1,0 +1,13 @@
+{
+  "name": "regroup_wide",
+  "description": "Squad A (3 Marines, P_A 9) just outside Roach range; Squad B (5, P_B 25) 9 units further back. 3 Roaches (P_E 36).",
+  "expect": "SW1 on: A is too weak alone, walks back to B (B holds); together (P_AB 64 >= 36) they attack. SW1 off: both attack at once; A arrives alone (9 vs 36) and fights several seconds before B.",
+  "screen": {
+    "on": "Squad A, at the front, is too weak to beat the Roaches on its own, and Squad B is far behind. Watch A turn back (yellow on the VGA) and walk to B, which waits. Only once they are together do they attack, as one group.",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away. Squad A is much closer, so it reaches the Roaches alone and fights on its own until Squad B arrives."
+  },
+  "roaches": 3,
+  "squad_a": {"n": 3, "dx": 6.0},
+  "squad_b": {"n": 5, "dx": 15.0},
+  "dy": 0.5
+}
