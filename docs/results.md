@@ -13,21 +13,22 @@
 ## Synthesis (Quartus, `quartus/sc2fpga`)
 
 The current demo build is the two-squad Lanchester design from PR #12 with the labelled VGA
-display (`rtl/vga_text.sv`). Recompiled from commit `2ff8e13` on December 1, 2026 with the same
-figures as the November 30 labelled build; the full report is in
-[`evidence/sc2fpga-vga-labels-fit-and-timing.txt`](evidence/sc2fpga-vga-labels-fit-and-timing.txt).
+display (`rtl/vga_text.sv`) and the December 1 VGA view fix (map scaled to 5/8 so the whole arena
+clears the banner and bars). Compiled December 1, 2026; the full summary is in
+[`evidence/sc2fpga-fit-and-timing-dec1.txt`](evidence/sc2fpga-fit-and-timing-dec1.txt). The fix added
+73 LEs; the November 30 labelled build was 20,182 LEs, +3.376 ns.
 **These are the numbers to quote on report page 4.** The unlabelled Nov 30 build
 ([`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt)) is superseded.
 
-| Resource | Dec 1 (submitted build, `2ff8e13`) | Nov 30 (Lanchester, no labels) | Nov 8 (targeting only) |
+| Resource | Dec 1 (submitted build) | Nov 30 (Lanchester, no labels) | Nov 8 (targeting only) |
 |---|---|---|---|
-| Logic elements | **20,182 / 49,760 (41 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
+| Logic elements | **20,255 / 49,760 (41 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
 | Registers | 5,900 | 5,788 | 4,194 |
 | Embedded multiplier 9-bit elements | 88 / 288 | 88 | 68 (4 for distances, 64 for 16 VGA target lines) |
 | Memory bits | 280: two register delay chains (`rst_sync`, 198 bits; a VGA pipeline delay, 82 bits) that Quartus packed into M9K shift registers. No data is stored in RAM; the font ROM is logic | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
 | PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 | 0 |
 | Pins | 121 / 360 | 121 | 121 |
-| Timing at 50 MHz | setup slack **+3.376 ns** (slow 85 °C); worst hold slack +0.134 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
+| Timing at 50 MHz | setup slack **+3.471 ns** (slow 85 °C); worst hold slack +0.113 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
 
 No critical warnings in the December 1 compile.
 
@@ -35,7 +36,7 @@ Where the logic goes (Fitter "Resource Utilization by Entity", December 1 build)
 
 | Module | LEs | Registers | 9-bit multipliers |
 |---|---|---|---|
-| `vga_render` (incl. `vga_text` 690) | 13,979 (69 %) | 1,909 | 64: two 13-bit products per target line × 16 lines |
+| `vga_render` (incl. `vga_text` 693) | 14,008 (69 %) | 1,909 | 64: two 13-bit products per target line × 16 lines |
 | `frame_rx` | 2,018 | 1,828: staging + committed copies of 32 unit records | 0 |
 | `lanchester_ctrl` | 1,587 | 519 | 20: centroid reciprocal products and the A–B distance |
 | top level (control FSM, display registers, HEX/LED) | 1,056 | 1,000 | 0 |
@@ -131,7 +132,8 @@ Marines kept shooting and won every time.
 - `strong_a`: A attacks immediately in both modes, as intended. `SW1` on cost one wave (7 vs 8),
   through B's late arrival and the same mid-fight fallback.
 - Off-screen rally points: in 15 of the 30 `SW1`-on runs, at least one REGROUP/FALLBACK point fell
-  outside the VGA window. Each was a fallback point chosen mid-fight below y ≈ 28.4 (see
+  outside the VGA window of the time (y ≥ 22.44; since the December 1 view fix the window reaches
+  y 19.8, which covers the whole arena). Each was a fallback point chosen mid-fight below y ≈ 28.4 (see
   `scenarios/README.md`).
 
 Possible fixes, none applied because the RTL is frozen for the demo:

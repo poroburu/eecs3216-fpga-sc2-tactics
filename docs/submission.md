@@ -4,8 +4,9 @@ Mapped to the course director's November 28, 2026 announcement. Demo: December 2
 assigned lab section, LAS 1004 (60 %). Report, video and code zip: Friday, December 4, 23:59 on
 eClass (40 %). Tier A, so the mark is out of 100 %.
 
-Submitted build: commit `2ff8e13`, recompiled December 1, 2026.
-`sc2fpga.sof` SHA-256 `47d4e4df187afb0f3934d546464e1ec8272ed7a2b7de3c8e223adf879635f635`.
+Submitted build: December 1, 2026, with the VGA view fix. `sc2fpga.sof` SHA-256
+`58c09cca6b10cb591e81e63420add551e5669f42ae5cf05b65d457ac952556fb`.
+On the board: `hw_check` 2496/2496 and `badframe` PASS.
 
 ## Part 1: lab demonstration (60 %)
 
@@ -51,19 +52,19 @@ host bridge and reference model in `host/sc2fpga/`.
 DefeatRoaches map (PySC2); Claude (Anthropic) as coding assistant. `archive/` (earlier diagnostic,
 bring-up, SDK smoke test) is left out of the zip.
 
-**Page 4 resource numbers, from the submitted build (`2ff8e13`, Quartus Prime Lite 25.1std,
+**Page 4 resource numbers, from the submitted build (December 1, Quartus Prime Lite 25.1std,
 10M50DAF484C7G):**
 
 | Metric | Value |
 |---|---|
-| Logic elements | 20,182 / 49,760 (41 %) |
-| Combinational functions | 19,237 |
+| Logic elements | 20,255 / 49,760 (41 %) |
+| Combinational functions | 19,256 |
 | Dedicated logic registers | 5,900 |
 | Memory bits | 280 / 1,677,312 (< 1 %) |
 | Embedded multiplier 9-bit elements | 88 / 288 (31 %) |
 | PLLs | 0 / 4 |
 | Pins | 121 / 360 |
-| Fmax constraint / setup slack | 50 MHz / +3.376 ns (slow 85 °C); hold +0.134 ns |
+| Fmax constraint / setup slack | 50 MHz / +3.471 ns (slow 85 °C); hold +0.113 ns |
 
 The course deducts marks if the synthesized design uses fewer resources than the report claims.
 If any RTL changes before submission, recompile with `tools/qbuild.sh quartus/sc2fpga sc2fpga` and

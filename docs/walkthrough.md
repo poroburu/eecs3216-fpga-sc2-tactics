@@ -181,7 +181,7 @@ Agree on it as a team.
   short and we still finish one pair per clock.
 - **Q: Why is the Lanchester unit sequential instead of combinational?** The first combinational
   version failed timing by 33.7 ns at 50 MHz. Done over 21 clocks it passes; the whole design now
-  has +3.376 ns setup slack.
+  has +3.471 ns setup slack.
 - **Q: How do you get a centroid without a divider?** Sum the coordinates, then multiply by a
   lookup of round(32768 / n) and shift right 15 bits.
 - **Q: How did you test it?** `sim/tb_lanchester.sv` (9 directed checks of the FSM alone) and
@@ -199,13 +199,16 @@ Agree on it as a team.
 - **Q: How do you draw a line without division?** A pixel P is on the line from Marine F to
   target T if it's inside their bounding box and the cross product |(P−F)×(T−F)| ≤ max(|dx|,|dy|).
   That's two multiplies per line; 16 lines use **64 of the 88 embedded multipliers**.
-- **Q: Why is `vga_render` 69 % of the logic (13,979 LEs)?** It tests all 16 Marines, 16 Roaches
+- **Q: Why is `vga_render` 69 % of the logic (14,008 LEs)?** It tests all 16 Marines, 16 Roaches
   and 16 lines in parallel for every pixel, so every unit has its own comparators and multipliers.
 - **Q: Why doesn't the picture tear mid-update?** It reads only the display registers, which the
   top FSM updates in one clock when a decision is complete.
 - **Q: How was it tested?** `sim/tb_vga_frame.sv` captures a whole frame from the VGA pins to an
-  image (`docs/img/vga_sim_v2.png`); the same frame was then checked on a real monitor
-  (`docs/img/vga_board_v2.jpg`).
+  image (`docs/img/vga_sim_v2.png`, and `vga_sim_corners.png` with units on every arena edge); the same frame was then checked on a real monitor
+  (`docs/img/vga_board_v2.jpg`, taken before the December 1 change of map scale).
+- **Q: How do screen pixels map to game positions?** `mx = 320 + 5x/8`, `my = 578 − 5y/8` in
+  1/16 map units (5x = 4x + x, so shifts and one adder). The map area then covers the whole arena,
+  clear of the banner and the bars, with the same scale in x and y.
 
 ### Hafsa: `uart_rx.sv`, `uart_tx.sv`, `frame_rx.sv`, `frame_tx.sv`
 
@@ -249,12 +252,12 @@ Agree on it as a team.
 
 | | |
 |---|---|
-| Logic elements | **20,182 / 49,760 (41 %)**, of which `vga_render` 13,979 |
+| Logic elements | **20,255 / 49,760 (41 %)**, of which `vga_render` 14,008 |
 | Registers | 5,900 |
 | Embedded 9-bit multipliers | 88 / 288 (64 VGA lines, 20 Lanchester, 4 distances) |
 | Memory bits | 280 (two delay chains Quartus packed into M9K blocks; no data in RAM) |
 | PLLs | 0 |
-| Timing | 50 MHz, **+3.376 ns** setup slack, no failing paths |
+| Timing | 50 MHz, **+3.471 ns** setup slack, no failing paths |
 | Clocks per decision | nF·nE + 2 (e.g. 23 for 7 vs 3); max 258 = 5.16 µs |
 | Tests | 2,496 frames in simulation **and** on the board, every byte equal to the Python reference |
 

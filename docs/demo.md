@@ -95,8 +95,8 @@ VGA frame captured to an image).
 
 ## 7. Quartus summary (Marlin, 30 s)
 
-On the Flow Summary: **20,182 LEs (41 %), 5,900 registers, 280 memory bits, 88 embedded
-multipliers, 0 PLLs**; TimeQuest: **+3.376 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
+On the Flow Summary: **20,255 LEs (41 %), 5,900 registers, 280 memory bits, 88 embedded
+multipliers, 0 PLLs**; TimeQuest: **+3.471 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
 the logic because it tests all 16 Marines, 16 Roaches and 16 lines in parallel for every pixel.
 
 Changes from the proposal, if asked: the reset is KEY0+KEY1 held, because single presses

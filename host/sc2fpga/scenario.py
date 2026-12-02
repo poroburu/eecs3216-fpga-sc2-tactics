@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MAP_MARINES, MAP_ROACHES = 9, 4
-# VGA tactical map (rtl/vga_render.sv): x = 23 + px/32, y = 35.5 - py/32 for rows 24..419, in map units
+# Planning window: the VGA view before December 1 (x = 23 + px/32, y = 35.5 - py/32). The VGA now shows
+# x 20.0-44.9, y 19.8-35.2, a superset; keeping the old window keeps the recorded layouts unchanged.
 VIEW_X = (23.0, 42.9375)
 VIEW_Y = (22.4375, 34.75)
 PATH_X, PATH_Y = (22.5, 42.5), (20.5, 34.5)      # pathable DefeatRoaches arena, with half a unit of margin

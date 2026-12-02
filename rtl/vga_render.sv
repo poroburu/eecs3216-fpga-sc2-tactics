@@ -50,9 +50,21 @@ module vga_render (
   assign col_a = last_a ? 12'hF60 : st_col(state_a);
   assign col_b = last_b ? 12'hF60 : st_col(state_b);
 
+  // Screen -> map (Q.4) transform: 5/8 Q.4 unit per pixel (1.6 px per 1/16 map unit, 25.6 px per
+  // map unit), the same in x and y. The map rows 24..419 then show y 19.8..35.2 and the columns
+  // x 20.0..44.9 map units, which holds the whole DefeatRoaches arena (x 22.5..42.5, y 20.5..34.5)
+  // clear of the banner and the strength bars. 5x = 4x + x: shifts and an adder, no multiplier.
+  logic [11:0] x5, y5;
+  assign x5 = {x, 2'b00} + {2'b00, x};
+  assign y5 = {y, 2'b00} + {2'b00, y};
   logic signed [12:0] mx, my;
-  assign mx = 13'sd368 + $signed({4'b0, x[9:1]});
-  assign my = 13'sd568 - $signed({4'b0, y[9:1]});
+  assign mx = 13'sd320 + $signed({4'b0, x5[11:3]});
+  assign my = 13'sd578 - $signed({4'b0, y5[11:3]});
+  // A grid line is drawn on the first pixel whose map coordinate reaches a multiple of 16:
+  // floor(5x/8) steps up at x exactly when (5x mod 8) < 5.
+  logic gx, gy;
+  assign gx = (mx[3:0] == 4'd0) && (x5[2:0] < 3'd5);
+  assign gy = (my[3:0] == 4'd0) && (y5[2:0] < 3'd5);
 
   // Bar widths: 2 pixels per strength unit, capped at 512 px
   logic [9:0] pa_w, pb_w, pab_w, pe_w, pt_w;
@@ -168,7 +180,7 @@ module vga_render (
       a_retreat <= v2_mode && ((state_a == SQ_FALLBACK && xa) || (state_b == SQ_FALLBACK && xb));
     end
     a_vis <= visible; a_hs <= hsync_n_in; a_vs <= vsync_n_in;
-    a_grid    <= (mx[3:0] == 4'd0 && !x[0]) || (my[3:0] == 4'd0 && !y[0]);
+    a_grid    <= gx || gy;
     a_hud_en  <= hud_en_c;
     a_hud_col <= hud_col_c;
   end

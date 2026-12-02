@@ -1,4 +1,4 @@
-# Dec 1 2026, build 2ff8e13 (sof sha256 47d4e4df...), tools/demo.sh badframe --no-wait, SW0+SW1 up
+# Dec 1 2026, submitted build (VGA view fix, sof sha256 58c09cca...), tools/demo.sh badframe --no-wait, SW0+SW1 up
 sync frame (no Roaches): board replied OK  A=ATTACK B=ATTACK  P_A=0 P_B=0 P_AB=0 P_E=0  targets=[] 
 1. good frame: board replied OK  A=ATTACK B=REGROUP  P_A=36 P_B=9 P_AB=81 P_E=36  targets=[2, 2, 2, 1, 2, 2, 1, 2, 2] 
    VGA: squad A green (ATTACK), squad B yellow (REGROUP), bars 36 / 9 / 81 / 36. LEDR0 on.

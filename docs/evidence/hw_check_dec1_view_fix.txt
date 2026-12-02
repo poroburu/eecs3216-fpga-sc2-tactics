@@ -1,0 +1,7 @@
+# Dec 1 2026, submitted build (VGA view fix, sof sha256 58c09cca...), hw_check all sets, SW0+SW1 up
+lanchester: 1280/1280 pass
+policy reported by board (SW0): 1 (FOCUS)
+Lanchester switches reported: SW1=1 SW3 cautious=0 SW4 reckless=0
+round trip ms: median 17.2, p95 32.5, max 38.7
+compute cycles: max 258 (5.16 us at 50 MHz)
+RESULT PASS 2496/2496

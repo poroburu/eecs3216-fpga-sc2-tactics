@@ -50,7 +50,8 @@ Marine is left (`lost`).
 
 ## Staying on the VGA map
 
-`rtl/vga_render.sv` draws a fixed window: x 23.0–42.94, y 22.44–34.75 map units. The planner
+`rtl/vga_render.sv` draws a fixed window: x 20.0–44.9, y 19.8–35.2 map units since December 1
+(x 23.0–42.94, y 22.44–34.75 before, which the planner still uses, so recorded layouts don't change). The planner
 checks that both squads' start positions, Squad A's fallback point and the regrouped squads'
 fallback point fall inside it, and prints `WARNING` lines (also in the episode summary as
 `setup_warnings`) when they do not. The y offset is chosen per seed so the 6-unit FALLBACK step

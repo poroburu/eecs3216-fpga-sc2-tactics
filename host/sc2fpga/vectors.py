@@ -258,3 +258,18 @@ def frame_v2() -> list:
     roaches = [(424, 420 + 16 * k, 145 - 40 * k) for k in range(3)]
     q.frame("strong_a", sw, a + b, [0] * 6 + [1] * 3, roaches)
     return q.out
+
+
+def frame_corners() -> list:
+    """One V2 frame for tb_vga_frame (docs/img/vga_sim_corners.png): Marines at the four corners and
+    the top/bottom middle of the DefeatRoaches arena (x 22.5-42.5, y 20.5-34.5), Roaches on the top and
+    bottom edges. Every marker must be visible between the banner and the strength bars."""
+    q = V2Seq("frame_corners")
+    sw = SW_TUNED | 1                                     # FOCUS, SW1 on
+    q.frame("sync", sw, [], [], [])
+    f = lambda v: round(v * 16)
+    fr = [(f(22.5), f(20.5)), (f(22.5), f(34.5)), (f(42.5), f(20.5)), (f(42.5), f(34.5)),
+          (f(32.5), f(20.5)), (f(32.5), f(34.5))]
+    en = [(f(25), f(34.5), 145), (f(40), f(20.5), 100), (f(32.5), f(27.5), 60)]
+    q.frame("arena_edges", sw, fr, [0, 0, 1, 1, 0, 1], en)
+    return q.out
