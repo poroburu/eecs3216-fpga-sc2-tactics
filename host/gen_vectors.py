@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser(); ap.add_argument("--random", type=int, default=1000); a = ap.parse_args()
 (root / "sim/vectors").mkdir(parents=True, exist_ok=True); (root / "host/vectors").mkdir(parents=True, exist_ok=True)
 sets = {"directed": directed(),
-        "sc2_trace": trace_cases(root / "explore/results/trace_focus_seed3.jsonl"),
+        "sc2_trace": trace_cases(root / "host/vectors/trace_focus_seed3.jsonl"),
         "random": random_cases(a.random),
         "lanchester": lanchester_directed() + lanchester_random(),
         "lanchester_keys": lanchester_keys()}

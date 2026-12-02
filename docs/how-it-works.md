@@ -1,7 +1,7 @@
 # How the demo works, end to end
 
-Read this before the lab session. Every number here was measured on our board and
-PC on November 8, 2026 (see [results.md](results.md)).
+Reference for [walkthrough.md](walkthrough.md): one decision traced with real bytes. The worked
+example was measured on our board and PC on November 8, 2026 (see [results.md](results.md)).
 
 ## One sentence
 
@@ -214,7 +214,8 @@ trick, so a mistake in either one shows up as a mismatch.
 | Directed: ties, empty, exact range boundary, max coordinates, 16×16, every error code, recovery | Verilator, through the UART pins | 34 | all pass |
 | Real SC2 snapshots × both policies | Verilator | 182 | all pass |
 | Random frames: clustered positions, HP ties, random reach | Verilator | 1,000 | all pass |
-| Same 1,216 cases over the real USB-UART to the board | `host/hw_check.py` | 1,216 | all pass (`SW0` = CLOSEST) |
+| Two-squad Lanchester sequences, all switch modes | Verilator and Questa | 1,280 | all pass |
+| The same 2,496 frames over the real USB-UART to the board | `host/hw_check.py` | 2,496 | all pass (both `SW0` settings; Dec 1 with `SW0`, `SW1` up) |
 | Live games, board vs software, seeds 1–10 | `sc2_demo.py` | 10 games | every game identical (score, length, orders) |
 | Testbench catches a deliberately corrupted expected byte | mutation check | 1 | detected |
 

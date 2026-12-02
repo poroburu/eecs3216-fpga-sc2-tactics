@@ -1,7 +1,6 @@
 # Host ↔ FPGA contract
 
 This contract is for `quartus/sc2fpga/sc2fpga.qpf` and `host/sc2fpga/`.
-It is incompatible with the earlier [UART diagnostic](diagnostic-protocol.md).
 Sections up to [Errors](#errors) describe V1 (targeting only). The two-squad Lanchester
 extension (PR #12) adds V2 frames, described in [V2: two squads](#v2-two-squads-lanchester).
 
@@ -22,10 +21,10 @@ UART at 115200 baud, 8-N-1, LSB first.
 | FPGA TX | `GPIO[1]` = PIN_W10 (header pin 2) | FT232R RXD |
 | Ground | header pin 12 (or 30) | GND |
 
-See [UART bring-up](uart-bringup.md) for wire colours, the full JP1 map and
+See [UART bring-up](../archive/uart-diagnostic/docs/uart-bringup.md) for wire colours, the full JP1 map and
 the 5 V/3.3 V pins to avoid.
 
-The pins were found on November 8, 2026 with `tools/pinfind`, a safe pin-discovery
+The pins were found on November 8, 2026 with `archive/bringup/pinfind`, a safe pin-discovery
 bitstream. The adapter is COM5 on Windows.
 
 The PC sends one request and waits for one reply. The board never transmits on its own.
@@ -105,7 +104,7 @@ Error rules:
   flushes its input before sending again.
 - A frame that completes while the FPGA is still computing, replying or paused (`SW8`) is
   dropped, and the sticky overrun LED (`LEDR2` since PR #12) lights. The host does this only
-  after a pause outlasts its `--timeout` ([runbook](demo-runbook.md#pausing-with-sw8)).
+  after a pause outlasts its `--timeout` ([details](../archive/planning/demo-runbook.md#pausing-with-sw8)).
 
 ## V2: two squads (Lanchester)
 

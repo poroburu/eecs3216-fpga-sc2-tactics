@@ -59,8 +59,8 @@ and preserve its notices if reusing code. Current paired controls are CLOSEST
 and FOCUS on the same board/map, not a port of an external bot.
 
 - [Blizzard s2client-api](https://github.com/Blizzard/s2client-api): C++ API and
-  examples, pinned at `third_party/s2client-api` for the optional
-  [Linux launch/observe/step smoke test](sc2-linux.md). The SDK is third-party
+  examples, pinned at `archive/sc2-sdk/s2client-api` for an early, optional
+  [Linux launch/observe/step smoke test](../archive/sc2-sdk/sc2-linux.md); not used by the design. The SDK is third-party
   code, not an original HDL contribution.
 - [MarineMicroBot source](https://github.com/Blizzard/s2client-api/blob/master/examples/common/bot_examples.cc):
   the original proposal's comparator for Marines versus Zerglings, now deferred.
@@ -105,5 +105,5 @@ Credit algorithms, copied/adapted code, generated IP, and maps separately.
 Original hardware implementation does not imply the underlying algorithm is new.
 This checkout contains the updated proposal, game demo, earlier UART diagnostic
 and pinned upstream SDK. Demo evidence is in [results](results.md); the earlier
-diagnostic/SDK evidence is in [verification](verification.md). Game clients, maps
+diagnostic/SDK evidence is in [archive](../archive/uart-diagnostic/docs/verification.md). Game clients, maps
 and textbook chapters are not redistributed with this draft.

@@ -14,7 +14,6 @@ stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
 git -C "$root" archive HEAD rtl quartus sim host scenarios tools docs README.md \
   | tar -x -C "$stage/$name"
-rm -rf "$stage/$name/host/sc2"                     # C++ SDK smoke test needs third_party; not part of the design
 cp "$report" "$stage/$name/report.pdf"
 cp "$video" "$stage/$name/$(basename "$video")"
 sof="$root/quartus/sc2fpga/build/sc2fpga.sof"

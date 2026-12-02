@@ -24,12 +24,25 @@ figures as the November 30 labelled build; the full report is in
 | Logic elements | **20,182 / 49,760 (41 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
 | Registers | 5,900 | 5,788 | 4,194 |
 | Embedded multiplier 9-bit elements | 88 / 288 | 88 | 68 (4 for distances, 64 for 16 VGA target lines) |
-| Memory bits | 280 (font ROM) | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
+| Memory bits | 280: two register delay chains (`rst_sync`, 198 bits; a VGA pipeline delay, 82 bits) that Quartus packed into M9K shift registers. No data is stored in RAM; the font ROM is logic | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
 | PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 | 0 |
 | Pins | 121 / 360 | 121 | 121 |
 | Timing at 50 MHz | setup slack **+3.376 ns** (slow 85 °C); worst hold slack +0.134 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
 
 No critical warnings in the December 1 compile.
+
+Where the logic goes (Fitter "Resource Utilization by Entity", December 1 build):
+
+| Module | LEs | Registers | 9-bit multipliers |
+|---|---|---|---|
+| `vga_render` (incl. `vga_text` 690) | 13,979 (69 %) | 1,909 | 64: two 13-bit products per target line × 16 lines |
+| `frame_rx` | 2,018 | 1,828: staging + committed copies of 32 unit records | 0 |
+| `lanchester_ctrl` | 1,587 | 519 | 20: centroid reciprocal products and the A–B distance |
+| top level (control FSM, display registers, HEX/LED) | 1,056 | 1,000 | 0 |
+| `target_select` | 869 | 224 | 4: dx² and dy² |
+| `frame_tx` | 396 | 256 | 0 |
+| `key_ctrl`, `uart_rx`, `uart_tx`, `vga_timing`, `hex7seg` ×6 | 117, 69, 51, 36, 49 | 81, 35, 24, 20, 0 | 0 |
+
 ([`evidence/sc2fpga-vga-labels-fit-and-timing.txt`](evidence/sc2fpga-vga-labels-fit-and-timing.txt)).
 
 ## Correctness

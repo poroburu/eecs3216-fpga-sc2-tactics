@@ -9,66 +9,22 @@ Submitted build: commit `2ff8e13`, recompiled December 1, 2026.
 
 ## Part 1: lab demonstration (60 %)
 
-Before you call the TA, have the board wired, `tools/demo.sh program` done, `tools/demo.sh check`
-passing, and **Quartus open on the `sc2fpga` compilation report** (Flow Summary tab).
+The demo script is [demo.md](demo.md), ordered by the marking scheme, with who talks at each step.
+Each member's part and likely questions are in [walkthrough.md](walkthrough.md#7-what-each-member-presents).
 
-### Working features (35 %): proposal §4 tests
-
-Follow [demo-runbook.md](demo-runbook.md). Each proposal test and where it is shown:
-
-| Proposal §4 test | Show live |
+| Marked item | Demo step |
 |---|---|
-| SW0 CLOSEST vs FOCUS, matches the Python reference | Runbook steps 2–3 (live game, flip SW0), step 5 (`check` 2496/2496) |
-| Squads attack / regroup / hold (Lanchester) | A scripted scenario with SW1 up, e.g. `regroup_wins` ([scenarios](../scenarios/README.md)) |
-| Same-start fights, SW1 on vs off | Quote the 60-run board result ([results.md](results.md)); regrouping did not help. Say so plainly |
-| VGA bars and squad colours match while paused | SW8 up: bars freeze; read the P values against the host log |
-| Corrupted packet: LEDR1, HEX5:4 = `01`, next packet OK | Send the bad-checksum frame (see [runbook.md](runbook.md)) with SW9 down |
-| HEX3:0 cycles per decision | SW9 down: shows `nF·nE + 2` |
+| Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2496/2496) |
+| Squads attack / regroup / fall back; VGA bars while paused | 3 (`regroup_wins`, `SW8`) |
+| Same-start fights, SW1 on vs off | 3: quote the 60-run board result; regrouping did not help |
+| Corrupted packet → LEDR1, HEX5:4 = 01, next packet OK | 4 (`tools/demo.sh badframe`, checked on the board Dec 1) |
+| HEX3:0 cycles per decision | 2 |
+| Reset and input reliability (10 %) | 5 |
+| Design walkthrough and questions (15 %) | 1, 7, 8 |
 
-### Reset and input reliability (10 %): add this to the script
-
-The eight-minute script does not show reset on its own. Add a 30-second segment:
-
-1. Mid-game, or right after the corrupted packet (LEDR1 lit, HEX5:4 = `01`):
-   hold **KEY0 + KEY1 for about 1 s**.
-2. Show the result: LEDR1 clears, HEX shows zeros, VGA unit markers disappear (counts reset to 0),
-   squad states return to ATTACK, and the next frame is processed normally.
-3. Say what is reset: `por | key_rst` goes through a 3-flop synchronizer to every FSM (UART RX/TX,
-   frame parser, reply FSM, target pipeline, Lanchester squad FSMs, key debouncer) and the
-   sticky error/overrun flags (`rtl/sc2fpga_top.sv:135`). The VGA modules without a reset hold
-   pipeline registers only.
-4. Show input robustness: switches go through 2-flop synchronizers; keys are debounced (20 ms).
-   A single KEY0 tap adds exactly one unit, and the reset chord never adds or removes one
-   (`rtl/key_ctrl.sv`). Toggling SW0 or SW1 mid-game never stalls the link.
-
-Evidence already on file: `evidence/board_keys_reset_probe.txt`.
-
-### Design walkthrough and team questions (15 %)
-
-- About one minute on the architecture: [how-it-works.md](how-it-works.md) block diagram, then the
-  Quartus Flow Summary (numbers below).
-- **Each member gets one or two questions about the module they designed and simulated.** Git
-  history shows the RTL was written almost entirely by the lead; one commit is by Vaughn Chan.
-  Before the demo each member must be able to give a truthful account of their own module and its
-  testbench. Decide with the team who answers for what, matching the proposal roles:
-
-  | Member | Proposal role | Module to prepare | Simulation to explain |
-  |---|---|---|---|
-  | Marlin Lachance | lead, squad FSMs | `lanchester_ctrl.sv`, `target_select.sv` | `tb_lanchester.sv`, `tb_sc2fpga.sv` |
-  | Vaughn Chan | UART/VGA testing, strength display | `vga_render.sv`, `vga_text.sv` | `tb_vga_frame.sv` |
-  | Hafsa Manazir | documentation | *to decide*: e.g. `uart_rx.sv` / `uart_tx.sv` | `tb_sc2fpga.sv` driving the UART pins (`run_sim.sh`) |
-  | Vladislav Prasko | two-squad scenario, integration | *to decide*: e.g. `key_ctrl.sv`, `frame_rx.sv` | `tb_sc2fpga.sv` with `lanchester_keys` and the `p*_bad_*` directed vectors |
-
-  `sim/tb_uart.sv` and `sim/tb_packet.sv` test the earlier diagnostic design, not this one.
-  Don't present them as tests of the demo modules.
-
-  Likely questions: what each state of the FSM does; why the input is synchronized; how the
-  checksum or error path recovers; why there is no PLL (25 MHz pixel enable); why the Lanchester
-  step became sequential (−33.7 ns slack combinational vs +3.376 ns for the whole design now).
-
-- Claude was disclosed as coding assistant and commit co-author in the proposal. The course grades
-  only original HDL the group wrote. Keep that disclosure, and don't claim more authorship than
-  the history supports.
+Claude was disclosed as coding assistant and commit co-author in the proposal. The instructor's
+answer (Nov 4): help is allowed, but every member must understand everything and be ready to
+answer any question. Answer truthfully about who did what.
 
 ### Deviations to explain (the announcement allows a working alternative with an explanation)
 
@@ -84,7 +40,7 @@ the square lookup and multiplier became a sequential datapath for timing.
 |---|---|---|---|
 | 1 | 6 % (with p. 2) | Title, **Tier A**, all four full names and student numbers | proposal header |
 | 2 | | Abstract (goals, approach, results); introduction that **separates original modules from external sources** | list below |
-| 3 | 10 % | Block diagram, FSM state diagrams (UART/reply FSM, Lanchester squad FSM), combinational vs sequential blocks, simulations run before hardware. Use exact hardware terms, never "AI" | [architecture.md](architecture.md), [how-it-works.md](how-it-works.md), [verification.md](verification.md), `img/vga_sim_v2.png` |
+| 3 | 10 % | Block diagram, FSM state diagrams (UART/reply FSM, Lanchester squad FSM), combinational vs sequential blocks, simulations run before hardware. Use exact hardware terms, never "AI" | [walkthrough.md](walkthrough.md) §2 and §6, [how-it-works.md](how-it-works.md), `img/vga_sim_v2.png` |
 | 4 | 8 % | Test outcomes, **exact Quartus numbers below**, challenges and fixes | [results.md](results.md), [report-evidence.md](report-evidence.md) |
 
 **Original:** every module in `rtl/` (`uart_rx`, `uart_tx`, `frame_rx`, `frame_tx`, `target_select`,
@@ -92,8 +48,8 @@ the square lookup and multiplier became a sequential datapath for timing.
 `tools/gen_font.py`), `hex7seg`, `sc2fpga_top`, `sc2fpga_pkg`), the testbenches in `sim/`, and the
 host bridge and reference model in `host/sc2fpga/`.
 **External:** no Quartus IP cores (no PLL, ADC or RAM IP); `burnysc2` Python library; the
-DefeatRoaches map (PySC2); `third_party/s2client-api` (optional smoke test only); Claude
-(Anthropic) as coding assistant.
+DefeatRoaches map (PySC2); Claude (Anthropic) as coding assistant. `archive/` (earlier diagnostic,
+bring-up, SDK smoke test) is left out of the zip.
 
 **Page 4 resource numbers, from the submitted build (`2ff8e13`, Quartus Prime Lite 25.1std,
 10M50DAF484C7G):**

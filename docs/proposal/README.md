@@ -3,10 +3,10 @@
 - [One-page PDF](proposal.pdf)
 - [Editable LaTeX](proposal.tex)
 - [Algorithm shortlist, scope and rationale](scope.md)
-- [Architecture adapted from textbook Figure 1.1](../architecture.md)
+- [Architecture adapted from textbook Figure 1.1](../../archive/planning/architecture.md)
 - [Standalone architecture visual](architecture.html)
-- [Realistic team allocation](../implementation-plan.md)
-- [Eight-minute demo plan](../demo.md)
+- [Realistic team allocation](../../archive/planning/implementation-plan.md)
+- [Eight-minute demo plan (superseded by ../demo.md)](../../archive/planning/demo.md)
 
 Title: **FPGA Tactical Controller for StarCraft II Micro Scenarios**.
 Updated November 12, 2026, using the working Marine/Roach demo in

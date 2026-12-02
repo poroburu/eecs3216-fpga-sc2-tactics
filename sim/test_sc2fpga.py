@@ -281,7 +281,7 @@ class VectorStalenessTests(unittest.TestCase):
     """The committed vectors must equal what host/gen_vectors.py produces from reference.py."""
     def test_committed_vectors_are_current(self):
         sets = {"directed": vectors.directed(),
-                "sc2_trace": vectors.trace_cases(ROOT / "explore/results/trace_focus_seed3.jsonl"),
+                "sc2_trace": vectors.trace_cases(ROOT / "host/vectors/trace_focus_seed3.jsonl"),
                 "random": vectors.random_cases(1000),
                 "lanchester": vectors.lanchester_directed() + vectors.lanchester_random(),
                 "lanchester_keys": vectors.lanchester_keys()}
