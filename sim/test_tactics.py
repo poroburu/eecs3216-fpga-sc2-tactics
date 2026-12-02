@@ -147,6 +147,24 @@ class EditTests(unittest.TestCase):
         e = plan_edit(v2_reply(2, ev_unit=UNIT_MARINE, ev_op=OP_ADD, ev_cnt=7), marines(14), [])
         self.assertEqual(e.n, 2)
 
+    def test_add_marines_join_the_smaller_squad_at_its_centroid(self):
+        ms = [U(1, P(10, 20)), U(2, P(12, 20)), U(3, P(30, 30)), U(4, P(30, 32)), U(5, P(32, 31))]
+        e = plan_edit(v2_reply(2, ev_unit=UNIT_MARINE, ev_op=OP_ADD, ev_cnt=3), ms, [], squads=[0, 0, 1, 1, 1])
+        self.assertEqual((e.squad, e.anchor, e.n), (0, (11.0, 20.0), 3))     # A (2) is smaller than B (3)
+        e = plan_edit(v2_reply(2, ev_unit=UNIT_MARINE, ev_op=OP_ADD, ev_cnt=1), ms[:4], [], squads=[0, 0, 1, 1])
+        self.assertEqual((e.squad, e.anchor), (0, (11.0, 20.0)))             # tie: A
+        e = plan_edit(v2_reply(2, ev_unit=UNIT_MARINE, ev_op=OP_ADD, ev_cnt=1), ms[2:], [], squads=[1, 1, 1])
+        self.assertEqual((e.squad, e.anchor), (0, (92 / 3, 31.0)))           # empty A starts at the group
+
+    def test_key_add_joins_the_requested_squad(self):
+        a = SquadAssigner()
+        ms = marines(8)
+        sq, _ = a.assign(ms)
+        a.expect_added(3, 1)
+        sq, fresh = a.assign(ms + marines(3, tag0=100))
+        self.assertFalse(fresh)
+        self.assertEqual(sq[-3:], [1, 1, 1])
+
     def test_remove_roaches_healthiest_first_never_last(self):
         en = [U(5, P(0, 0), health=10), U(6, P(0, 0), health=145), U(7, P(0, 0), health=90)]
         e = plan_edit(v2_reply(1, ev_unit=UNIT_ROACH, ev_op=OP_REMOVE, ev_cnt=7), [], en)

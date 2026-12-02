@@ -9,8 +9,13 @@ K_MARINE = 1
 K_ROACH = 4
 HYST_MARGIN = 8
 REGROUP_DIST2 = 6400  # (5.0 map units * 16)^2
-FALLBACK_STEP = 96    # 6.0 map units in Q.4
-FB_TIMEOUT = 28       # decisions in FALLBACK before a committed last-stand ATTACK
+FALLBACK_STEP = 96    # 6.0 map units in Q.4: how far ahead of the squad each retreat point lies
+DANGER_D2 = 16384     # (8.0 map units * 16)^2: closer than this to the Roach centroid is in range
+ARENA_X = (376, 664)  # DefeatRoaches walkable arena, 1 unit inside its edges (x 23.5..41.5,
+ARENA_Y = (344, 536)  # y 21.5..33.5): retreat points never leave it
+CORNER = 16           # retreat point within 1 map unit of the squad on both axes = cornered
+FB_TIMEOUT = 56       # backstop: decisions in a row retreating *in range* (about 20 s) before a last
+                      # stand anyway; holding out of range is safe and resets the count
 
 RECIP_LUT = {n: round(32768 / n) for n in range(1, MAX_UNITS + 1)}
 
@@ -34,14 +39,28 @@ def threshold(p_e: int, cautious: int, reckless: int) -> int:
     return p_e
 
 
-def _away(self_c: int, enemy_c: int) -> int:
+def _away(self_c: int, enemy_c: int, lo: int, hi: int) -> int:
+    """One FALLBACK_STEP further from the enemy on this axis, but not past the arena edge (a squad
+    already beyond the edge stays where it is: a retreat point is never closer to the enemy)."""
     if self_c > enemy_c:
         v = self_c + FALLBACK_STEP
-    elif self_c < enemy_c:
+        return max(self_c, hi) if v > hi else v
+    if self_c < enemy_c:
         v = self_c - FALLBACK_STEP
-    else:
-        v = self_c
-    return max(0, min(COORD_MAX, v))
+        return min(self_c, lo) if v < lo else v
+    return self_c
+
+
+def retreat_point(c, ce):
+    return (_away(c[0], ce[0], *ARENA_X), _away(c[1], ce[1], *ARENA_Y))
+
+
+def in_danger(c, ce) -> bool:
+    return (c[0] - ce[0]) ** 2 + (c[1] - ce[1]) ** 2 < DANGER_D2
+
+
+def cornered(c, rp) -> bool:
+    return abs(rp[0] - c[0]) < CORNER and abs(rp[1] - c[1]) < CORNER
 
 
 def select_targets(s: Snapshot, policy: int) -> list[int]:
@@ -82,7 +101,6 @@ class _Squad:
         self.last = False
         self.fb_cnt = 0
         self.prev_n = 0
-        self.fb_pt = (0, 0)
 
 
 class LanchesterState:
@@ -125,28 +143,49 @@ class LanchesterState:
         together = n[0] > 0 and n[1] > 0 and d2_ab <= REGROUP_DIST2
         new_wave = ne > self.prev_ne
 
+        danger = [in_danger(c[0], ce), in_danger(c[1], ce)]
+        rp = [retreat_point(c[0], ce), retreat_point(c[1], ce)]
+        base = []                       # (state from the rule, committed last stand) before FALLBACK
+        for i in (0, 1):
+            q, o = self.sq[i], 1 - i
+            if not regroup_en or ne == 0 or n[i] == 0:
+                base.append((SQ_ATTACK, False))
+            elif q.last and not new_wave and not n[i] > q.prev_n:
+                base.append((SQ_ATTACK, True))
+            else:
+                base.append((_rule(q.state, n[o], together, p_self[i], p_ab, p_t), False))
+        # Both falling back: the smaller squad follows the larger one's retreat (equal sizes: B
+        # leads), so they stay together; the leader's position decides retreat, hold and last stand.
+        both_fb = base[0][0] == SQ_FALLBACK and base[1][0] == SQ_FALLBACK
+        lead = [1 if both_fb and n[1] >= n[0] else 0, 0 if both_fb and n[0] > n[1] else 1]
+        nxt = []
+        for i in (0, 1):
+            q = self.sq[i]
+            ns, last = base[i]
+            cnt = 0
+            if ns == SQ_FALLBACK:
+                # FALLBACK: get out of Roach range, then hold there safely (waiting for
+                # reinforcements). Last stand when still in range with nowhere further to go
+                # (cornered), or after FB_TIMEOUT decisions in range as a backstop.
+                j = lead[i]
+                if danger[j] and (cornered(c[j], rp[j]) or q.fb_cnt >= FB_TIMEOUT - 1):
+                    ns, last = SQ_ATTACK, True
+                else:
+                    cnt = q.fb_cnt + 1 if danger[j] else 0
+            nxt.append((ns, last, cnt))
+        # Both regrouping: the smaller squad walks to the larger one, which holds at its own centroid
+        # (equal sizes: A walks, B holds). Otherwise a regrouping squad walks to the other squad.
+        both_rg = nxt[0][0] == SQ_REGROUP and nxt[1][0] == SQ_REGROUP
+        hold = [both_rg and n[0] > n[1], both_rg and n[1] >= n[0]]
         rally = []
         for i in (0, 1):
             q, o = self.sq[i], 1 - i
-            cur = q.state
-            cnt, last = 0, False
-            if not regroup_en or ne == 0 or n[i] == 0:
-                ns = SQ_ATTACK
-            elif q.last and not new_wave and not n[i] > q.prev_n:
-                ns, last = SQ_ATTACK, True
-            else:
-                ns = _rule(cur, n[o], together, p_self[i], p_ab, p_t)
-                if ns == SQ_FALLBACK:
-                    if q.fb_cnt >= FB_TIMEOUT - 1:
-                        ns, last = SQ_ATTACK, True
-                    else:
-                        cnt = q.fb_cnt + 1
+            ns, last, cnt = nxt[i]
             if ns == SQ_FALLBACK:
-                if cur != SQ_FALLBACK:
-                    q.fb_pt = (_away(c[i][0], ce[0]), _away(c[i][1], ce[1]))
-                rally.append(q.fb_pt)
+                j = lead[i]
+                rally.append(rp[j] if danger[j] else c[j])     # out of range: hold (the follower joins the leader)
             else:
-                rally.append(c[o] if n[o] else c[i])
+                rally.append(c[o] if n[o] and not hold[i] else c[i])
             q.state, q.last, q.fb_cnt, q.prev_n = ns, last, cnt, n[i]
         self.prev_ne = ne
 

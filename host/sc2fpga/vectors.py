@@ -179,13 +179,20 @@ def lanchester_directed() -> list:
         q.frame("apart_regroup", sw, *two(5, 400, 520, 5, 400, 360, 4))
         q.frame("together_engage", sw, *two(5, 400, 450, 5, 400, 430, 4))
         q.frame("depleted_fallback", sw, *two(3, 400, 450, 4, 400, 430, 4))
-        for k in range(FB_TIMEOUT + 2):            # retreat point stays latched, then a last stand
-            q.frame(f"fallback_{k}", sw, *two(3, 380 - k, 450, 4, 380 - k, 430, 4))
+        for k in range(FB_TIMEOUT + 2):            # out of Roach range: hold safely, never a last stand
+            q.frame(f"hold_safe_{k}", sw, *two(3, 400 - k % 3, 450, 4, 400 - k % 3, 430, 4))
+        for k in range(FB_TIMEOUT + 2):            # in range, not cornered: retreat, then the backstop last stand
+            q.frame(f"fallback_{k}", sw, *two(3, 380 - k % 3, 450, 4, 380 - k % 3, 430, 4, ex=460, ey=440))
         q.frame("last_stand_casualty", sw, *two(2, 360, 450, 4, 360, 430, 4))
         q.frame("reinforced_reeval", sw, *two(3, 360, 450, 4, 360, 430, 4))
         q.frame("strong_again", sw, *two(6, 380, 450, 6, 380, 430, 3))
         q.frame("new_wave", sw, *two(6, 380, 450, 6, 380, 430, 5))
         q.frame("squad_b_gone", sw, *two(3, 380, 450, 0, 0, 0, 4))
+        q.frame("sync_in_range", sw, *two(3, 500, 450, 4, 500, 430, 0))
+        q.frame("in_range_retreat", sw, *two(3, 500, 450, 4, 500, 430, 4, ex=600, ey=440))
+        q.frame("in_range_follow", sw, *two(3, 490, 450, 4, 490, 430, 4, ex=600, ey=440))
+        q.frame("out_of_range_hold", sw, *two(3, 440, 450, 4, 440, 430, 4, ex=600, ey=440))
+        q.frame("cornered_last_stand", sw, *two(3, 380, 540, 4, 380, 540, 4, ex=440, ey=440))
         q.frame("sync_edge_low", sw, *two(2, 3, 3, 2, 10, 2, 0))
         q.frame("edge_low", sw, *two(2, 3, 3, 2, 10, 2, 6, ex=200, ey=200))
         q.frame("sync_edge_high", sw, *two(2, 2040, 2040, 2, 2035, 2041, 0))
@@ -277,8 +284,9 @@ def frame_corners() -> list:
 
 def frame_fallback() -> list:
     """One V2 frame for tb_vga_frame (docs/img/vga_sim_fallback.png): squads A and B (3 Marines each)
-    are together, P_AB = 36 < P_E = 64 (4 Roaches), so both FALLBACK: blue Marines, cyan crosshairs
-    6 map units from each squad's centroid, away from the Roach centroid."""
+    are together, P_AB = 36 < P_E = 64 (4 Roaches) and within Roach range, so both FALLBACK: blue
+    Marines and one cyan crosshair, B's retreat point (equal sizes: B leads, A follows), 6 map units
+    further from the Roach centroid in x and clamped to the arena edge in y."""
     q = V2Seq("frame_fallback")
     sw = SW_TUNED | 1                                     # FOCUS, SW1 on
     q.frame("sync", sw, [], [], [])

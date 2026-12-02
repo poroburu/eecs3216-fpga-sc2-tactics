@@ -62,15 +62,24 @@ class Layout:
 
 
 def in_view(p) -> bool:
-    return VIEW_X[0] <= p[0] <= VIEW_X[1] and VIEW_Y[0] <= p[1] <= VIEW_Y[1]
+    """On the VGA map (the window vga_render draws since December 1)."""
+    return VGA_X[0] <= p[0] <= VGA_X[1] and VGA_Y[0] <= p[1] <= VGA_Y[1]
 
 
-def _away(c: float, e: float) -> float:
-    return c + FALLBACK_STEP if c > e else c - FALLBACK_STEP if c < e else c
+ARENA_X, ARENA_Y = (23.5, 41.5), (21.5, 33.5)    # reference.ARENA_* / 16: retreat points stay inside
+
+
+def _away(c: float, e: float, lo: float, hi: float) -> float:
+    if c > e:
+        return max(c, hi) if c + FALLBACK_STEP > hi else c + FALLBACK_STEP
+    if c < e:
+        return min(c, lo) if c - FALLBACK_STEP < lo else c - FALLBACK_STEP
+    return c
 
 
 def fallback_point(c, e):
-    return (_away(c[0], e[0]), _away(c[1], e[1]))
+    """First retreat point of a squad in Roach range (reference.retreat_point in map units)."""
+    return (_away(c[0], e[0], *ARENA_X), _away(c[1], e[1], *ARENA_Y))
 
 
 def formation(n: int, cx: float, cy: float, side: int) -> list[tuple[float, float]]:
@@ -107,7 +116,7 @@ class Plan:
     checks: dict[str, tuple[float, float]] = field(default_factory=dict)   # points that must be on screen
 
     def problems(self) -> list[str]:
-        out = [f"{k} {p[0]:.2f},{p[1]:.2f} outside the VGA view" for k, p in self.checks.items() if not (VGA_X[0] <= p[0] <= VGA_X[1] and VGA_Y[0] <= p[1] <= VGA_Y[1])]
+        out = [f"{k} {p[0]:.2f},{p[1]:.2f} outside the VGA view" for k, p in self.checks.items() if not in_view(p)]
         out += [f"Marine {t} target {p[0]:.2f},{p[1]:.2f} not pathable" for t, p in self.target.items()
                 if not (PATH_X[0] <= p[0] <= PATH_X[1] and PATH_Y[0] <= p[1] <= PATH_Y[1])]
         return out

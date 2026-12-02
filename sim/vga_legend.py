@@ -35,7 +35,7 @@ LEFT = [   # frame_v2: A (6 Marines) attacks, B (3) regroups on A
 ]
 RIGHT = [  # frame_fallback: A and B together but too weak, both fall back
     (16, scr(472, 440), (-50, -10)),        # Marine in FALLBACK (blue)
-    (17, scr(380, 348), (36, -36)),         # cyan crosshair: FALLBACK retreat point
+    (17, scr(412, 344), (40, -36)),         # cyan crosshair: shared FALLBACK retreat point (B leads)
     (18, (100, 457), (60, -30)),            # P_AB below the threshold (dark)
 ]
 KEY = [
@@ -49,12 +49,12 @@ KEY = [
     "9  Squad A Marine: square, colour = squad state",
     "10  Squad B Marine: diamond with a white centre",
     "11  Target line: Marine to its Roach, in the Roach's colour",
-    "12  Magenta cross: REGROUP rally point (other squad's centre)",
+    "12  Magenta cross: REGROUP rally point (where the smaller squad walks)",
     "13  Strength bars P_A, P_B, P_AB, P_E (2 px per unit)",
     "14  White line: attack threshold P_T",
     "15  Bar values in decimal",
     "16  Marine in FALLBACK (blue); orange = last-stand ATTACK",
-    "17  Cyan cross: FALLBACK retreat point (6 map units from the Roaches)",
+    "17  Cyan cross: FALLBACK retreat point (away from the Roaches)",
     "18  P_AB bright cyan when >= P_T, dark teal when below",
 ]
 

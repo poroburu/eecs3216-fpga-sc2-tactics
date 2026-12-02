@@ -70,7 +70,7 @@ def parse_args(argv=None):
     ap.add_argument("--countdown", type=float, default=0.0,
                     help="real time only: count down this many seconds before the first orders; the board is "
                          "queried throughout, so the VGA already shows the live layout during the countdown "
-                         "(with --scenario the countdown runs before the squads are placed)")
+                         "(with --scenario it runs once the squads stand in place)")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
     a = ap.parse_args(argv)
@@ -230,7 +230,7 @@ def make_bot_class():
 
         async def _trim(self):
             """Scenario, first step: plan the layout and remove the surplus units straight away, so SC2's
-            CHEAT chat messages for the debug kills appear (and fade) during the countdown, not the fight."""
+            CHEAT chat messages for the debug kills appear (and fade) before the fight."""
             self.plan = p = scen.plan(self.layout, self.units, self.enemy_units)
             self.sc["setup_warnings"] = p.problems()
             for w in self.sc["setup_warnings"]:
@@ -239,7 +239,7 @@ def make_bot_class():
                 await self.client.debug_kill_unit(p.kill)
 
         async def _setup(self):
-            """Scenario setup after the countdown: walk the squads into place, then sync."""
+            """Scenario setup: walk the squads into place, count down (real time), then sync."""
             loop = self.state.game_loop
             if self.setup_t0 is None:
                 p = self.plan
@@ -256,6 +256,11 @@ def make_bot_class():
                     if m.is_idle:
                         m.move(Point2(self.plan.target[m.tag]))
                 self._show(kept)
+                return
+            # Count down only once the squads stand in place, so everything that moves after GO is the
+            # board's decision. Idle units in range fight on their own: layouts meant for the countdown
+            # (regroup_demo) start out of Roach range.
+            if self._countdown() > 0:
                 return
             self._sync()
             self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
@@ -295,14 +300,14 @@ def make_bot_class():
             elif self.layout is not None and not self.ready and not self.cfg.quiet:
                 print(banner([f"RESULT {self.layout.name}: the game ended before the scenario was set up"]), flush=True)
 
-        async def _apply_edit(self, reply, marines, enemies):
+        async def _apply_edit(self, reply, marines, enemies, squads=None):
             """Apply KEY0/KEY1 unit edits reported by the board using SC2 debug commands."""
-            ed = plan_edit(reply, marines, enemies)
+            ed = plan_edit(reply, marines, enemies, squads=squads)
             if ed.n and ed.add:
                 await self.client.debug_create_unit(
                     [[UnitTypeId.ROACH if ed.roach else UnitTypeId.MARINE, ed.n, Point2(ed.anchor), 2 if ed.roach else 1]])
                 if not ed.roach:
-                    self.squads.expect_added(ed.n)
+                    self.squads.expect_added(ed.n, ed.squad)
             elif ed.n:
                 await self.client.debug_kill_unit(list(ed.kill_tags))
             self.stats["edits"] += ed.n
@@ -311,16 +316,12 @@ def make_bot_class():
         async def on_step(self, iteration: int):
             cfg = self.cfg
             self._check_input()
-            if self.layout is not None and not self.ready and self.setup_t0 is None:
+            if self.layout is not None and not self.ready:
                 if self.plan is None:
                     self._sync()                 # reads SW1 for the introduction
                     await self._trim()
-                self._intro()                    # stays on screen through the countdown
+                self._intro()                    # on screen while the squads walk into place and the countdown runs
             if not self.ready:
-                # Scenario: count down before the squads are placed. Once placed, Squad A stands within
-                # firing range and idle units fight on their own, so a countdown after setup is not a pause.
-                if self.layout is not None and self.setup_t0 is None and self._countdown() > 0:
-                    return
                 await self._setup()
                 return
             if self.layout is not None and self.sc["wave"] is None:
@@ -398,7 +399,7 @@ def make_bot_class():
             st["orders"] += len(orders)
 
             if reply.is_v2 and reply.ev_cnt:
-                await self._apply_edit(reply, fr.marines, fr.enemies)
+                await self._apply_edit(reply, fr.marines, fr.enemies, fr.snapshot.squads)
             if not cfg.quiet:
                 tg = " ".join("-" if t == NO_TARGET else str(t) for t in reply.targets)
                 hp = " ".join(str(e[2]) for e in snap.enemies)

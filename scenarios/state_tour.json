@@ -1,0 +1,13 @@
+{
+  "name": "state_tour",
+  "description": "Demo layout for stepping through the state machine with the keys (not in the recorded comparison). Squad A (3 Marines, P_A 9) stands below-right of the Roaches, out of range; Squad B (3, P_B 9) starts in the far upper corner. 4 Roaches (P_E 64).",
+  "expect": "SW1 on: both REGROUP (equal sizes: A walks to B, B holds). Together P_AB 36 < 64: FALLBACK, already out of range, so they hold safely. KEY0 x3 (SW2 down): P_AB 81 >= 64 + 8, both ATTACK. Then SW2 up, KEY0 adds Roaches: P_E rises, back to FALLBACK.",
+  "screen": {
+    "on": "Both squads are too weak alone. Watch A walk over to B (yellow). Together they are still too weak, so they stay out of the Roaches' reach and wait (blue). Press KEY0 three times to send reinforcements: once they are strong enough, both attack (green).",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away, with no regrouping, retreat or waiting."
+  },
+  "roaches": 4,
+  "squad_a": {"n": 3, "dx": 7.0, "dy": -3.5},
+  "squad_b": {"n": 3, "dx": 15.5, "dy": 7.2},
+  "dy": 0.5
+}

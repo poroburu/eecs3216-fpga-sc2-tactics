@@ -14,10 +14,10 @@ tools/demo.sh scenario regroup_wins 1
 ```
 
 `screen.on` / `screen.off` in each file is the plain-language text shown in the SC2 window during
-the countdown (SW1 up / down); `expect` keeps the numbers for the terminal. `tools/demo.sh scenario`
-runs at half speed (`--speed 0.5`: one game loop per step, a board decision every 8 loops as
-usual). Pacing shifts decision timing by a few loops, so survivor counts can differ slightly from
-the step-mode runs in the tables; the recorded comparisons use step mode.
+setup and the countdown (SW1 up / down); `expect` keeps the numbers for the terminal. In real time
+(`tools/demo.sh scenario`) the squads walk into place first, then the countdown runs with them
+standing still, so everything that moves after GO is the board's decision. Step-mode runs (the
+recorded comparisons) have no countdown.
 
 Each run prints the layout and its expected behaviour first, and ends with a `RESULT` banner
 (wave won or lost, survivors, time). The per-run summary (`EPISODE {...}`, also the last line of the
@@ -27,15 +27,20 @@ and `clean`. `tools/compare_regroup.py` warns about any run that is not clean.
 | File | Roaches (P_E) | Squad A (P_A, dx) | Squad B (P_B, dx) | Intended behaviour |
 |---|---|---|---|---|
 | `regroup_wins.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 12.5 | A is too weak alone and regroups with B; together (64) they attack |
-| `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back 6 units, last stand after 28 decisions |
+| `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back out of range; cornered (or after 56 decisions): last stand |
 | `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A |
+
+`state_tour.json` (3 + 3 Marines, apart and out of range, vs 4 Roaches) is the second demo
+layout: REGROUP, then FALLBACK into a safe hold, then KEY0 reinforcements make both squads ATTACK
+(see `docs/demo.md` step 3). It is not in the comparison either.
 
 `regroup_demo.json` is for the lab demo only and is **not** part of the recorded comparison
 (`tools/compare_regroup.py` runs the three layouts above). In those three the squads start 6.5
 units apart, already close to the 5-unit "together" radius, so a regroup lasts one decision. The
 demo layout uses a per-squad `dy` (a squad's own y offset from the Roach centroid, overriding the
 layout `dy`) to start A at (dx 7, dy −3.5), out of Roach range, and B at (dx 15.5, dy +7.2), about
-14 units away: on seed 1 both squads REGROUP for 4 decisions, then attack together. It is checked
+14 units away: on seed 1 both squads REGROUP (A, the smaller, walks; B holds) for 9 decisions,
+then attack together. It is checked
 for seed 1 only (other seeds spawn the Roaches elsewhere and some spots fall off the arena).
 
 `dx` is the distance (map units) from the Roach centroid towards the side the Marines spawned
@@ -76,10 +81,11 @@ fallback point fall inside it, and prints `WARNING` lines (also in the episode s
 `setup_warnings`) when they do not. The y offset is chosen per seed so the 6-unit FALLBACK step
 in y stays inside the window.
 
-The board computes fallback points from wherever the fight is when a squad gives up, so they can
-still leave the window during a fight (`rally_offscreen` in the summary counts decisions with an
-off-screen REGROUP/FALLBACK rally point; the crosshair is simply not drawn). This happens mostly
-on seeds where the fight drifts below y = 28.4 and the squad retreats a further 6 units down.
+Since December 2 the board clamps FALLBACK retreat points to the arena (x 23.5–41.5,
+y 21.5–33.5), which the VGA shows entirely, so rally points stay on screen. `rally_offscreen` in
+the summary counts decisions with a REGROUP/FALLBACK rally point outside the VGA window; it was
+non-zero in the November 30 comparison, when retreat points were not clamped and the VGA window
+was smaller.
 
 ## Per-episode summary fields
 

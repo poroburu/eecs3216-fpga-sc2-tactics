@@ -65,6 +65,7 @@ def main():
     ap.add_argument("--seeds", type=int, default=10, help="seeds 1..N")
     ap.add_argument("--layouts", nargs="+", default=LAYOUTS)
     ap.add_argument("--out", help="JSONL of per-run summaries (default docs/evidence/regroup_<port>.jsonl)")
+    ap.add_argument("--sw1", type=int, choices=(0, 1), help="run one SW1 position only (default both)")
     ap.add_argument("--report", help="only print the table for an existing JSONL")
     ap.add_argument("--py", default=str(ROOT / "host/.venv/bin/python"))
     a = ap.parse_args()
@@ -73,7 +74,7 @@ def main():
         return
     out = Path(a.out or ROOT / f"docs/evidence/regroup_{'model' if a.port == 'model' else 'board'}.jsonl")
     rows = []
-    for sw1 in (1, 0):
+    for sw1 in ((a.sw1,) if a.sw1 is not None else (1, 0)):
         if a.port != "model":
             input(f"Set SW1 {'UP (regroup on)' if sw1 else 'DOWN (regroup off)'}, SW0 up (FOCUS), SW3/SW4 down; Enter to start")
         for lay in a.layouts:

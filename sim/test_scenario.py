@@ -20,7 +20,7 @@ def map_units(marine_x=41.33, roach_x=26.16, roach_y0=23.84):
 class LayoutTests(unittest.TestCase):
     def test_committed_layouts_load(self):
         names = sorted(p.stem for p in (ROOT / "scenarios").glob("*.json"))
-        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wins", "strong_a"])
+        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wins", "state_tour", "strong_a"])
         for n in names:
             lay = sc.Layout.load(ROOT / f"scenarios/{n}.json")
             self.assertEqual(lay.name, n)
@@ -97,7 +97,7 @@ class GeometryTests(unittest.TestCase):
             self.assertTrue(sc.in_view(sc.fallback_point(c, (26.0, ry))), ry)
 
     def test_fallback_point(self):
-        self.assertEqual(sc.fallback_point((30, 28), (26, 25)), (36, 34))
+        self.assertEqual(sc.fallback_point((30, 28), (26, 25)), (36, 33.5))      # clamped to the arena
         self.assertEqual(sc.fallback_point((30, 25), (36, 25)), (24, 25))
 
 

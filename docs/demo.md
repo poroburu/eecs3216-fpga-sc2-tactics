@@ -12,7 +12,7 @@ Equipment: laptop with WSL, Quartus and SC2; DE10-Lite on the USB-Blaster; FT232
 ```bash
 tools/demo.sh preflight     # USB-Blaster + 10M50DA, COM5, SC2 installs, Python env, bitstream
 tools/demo.sh program       # volatile: reprogram after every power-cycle
-tools/demo.sh check         # expect "RESULT PASS 2496/2496" (~40 s); leave it on screen
+tools/demo.sh check         # expect "RESULT PASS 2951/2951" (~40 s); leave it on screen
 ```
 
 Then:
@@ -21,6 +21,17 @@ Then:
 - Open Quartus on `quartus/sc2fpga/sc2fpga.qpf` → **Compilation Report → Flow Summary**, ready for step 7.
 - Open [walkthrough.md](walkthrough.md) at the block diagram, ready for step 1.
 - If the VGA picture is cut off on the left, press the monitor's **Auto Adjust**.
+
+**If the slot is only about two minutes**, run this short version (start `tools/demo.sh scenario
+state_tour` before the TA arrives so its countdown covers the introduction; `SW1` up, all other
+switches down):
+
+| Time | Do | Point at on the VGA |
+|---|---|---|
+| 0–25 s | wait; when both squads turn blue, `SW8` up for 2 s, then down | A (yellow) walks to B, which holds, under the magenta cross; then both blue with the cyan hold cross, P_AB 36 below the threshold 64 |
+| 25–50 s | `SW2` down: `KEY0`, `KEY1`, then `KEY0` × 3, waiting for each update | combined bar 49, back to 36, then up; at 64 still blue (hysteresis), at 81 both green |
+| 50–75 s | `SW0` up as they reach the Roaches; then `SW2` up, `KEY0` | banner changes from cyan CLOSEST to orange FOCUS and some target lines may jump (both rules can pick the same Roach); extra Roach: blue retreat, then orange last stand if cornered |
+| 75–120 s | close SC2, `tools/demo.sh badframe`, then hold `KEY0`+`KEY1` 1 s | good → checksum error (`01`, LEDR1 lit) → good (`00`, LEDR1 stays lit); reset clears it |
 
 ## 1. What it is (Marlin, 1 min)
 
@@ -56,11 +67,12 @@ layouts the squads start only 6.5 units apart, already almost "together", so the
 single decision and is hard to see.) It is a demo layout only; the SW1 on/off numbers come from the
 three measured layouts.
 
-During the 6 s countdown the SC2 window shows what to expect for the current `SW1` position; the
-terminal also prints the scenario description and the board's switch settings. The text clears at
-GO; from then on the VGA monitor is the display. The `CHEAT ... KillUnitByTag` chat lines come
-from removing the map's surplus units at the start of the countdown; SC2 always prints them for
-debug commands (KEY edits too) and they fade on their own. When the first wave is decided the game closes and the terminal prints a
+The SC2 window first shows what to expect for the current `SW1` position while the PC walks the
+squads to their start spots (that walk is setup, not the board). Then a 6 s countdown runs with
+the squads standing still; at GO the text clears and **every move after that is the board's
+decision**. The terminal also prints the scenario numbers and the board's switch settings. The
+`CHEAT ... KillUnitByTag` chat lines come from removing the map's surplus units during setup;
+SC2 always prints them for debug commands (KEY edits too) and they fade on their own. When the first wave is decided the game closes and the terminal prints a
 **WAVE WON / WAVE LOST** banner (survivors and time).
 
 **Don't click in the SC2 window during a run.** Commands given there are detected (`PLAYER INPUT` in
@@ -68,19 +80,44 @@ the terminal) and the result is marked **NOT A CLEAN RUN**; KEY edits and switch
 flagged the same way. Selecting units or moving the camera is fine.
 
 - Each squad is too weak alone against 3 Roaches: A 3² = 9 and B 5² = 25, both < 4·3² = 36. Both
-  turn **yellow (REGROUP)** and walk towards each other instead of attacking; the magenta crosses on
-  the VGA are their rally points (the other squad's centre). This lasts about 1.5 s: Marines are fast.
+  turn **yellow (REGROUP)**. The smaller squad, A, walks across to B; the larger squad, B, holds
+  still and waits. Both magenta crosses on the VGA sit on B's centre. That is the difference from
+  FALLBACK (blue), where a squad walks away from the Roaches.
 - Once their centres are within 5 map units, (3 + 5)² = 64 ≥ 36: both turn **green (ATTACK)** and
   charge together.
 - With `SW1` down (run it again): both squads attack at once; A gets there first and fights alone.
 - **Flip `SW8` up (pause)** for 2–3 seconds: the board holds its reply, the picture freezes.
   Vaughn reads the bars: P_A, P_B, P_AB, P_E with their values, the white line is the threshold,
   and the banner shows `A:` and `B:` states. Flip `SW8` down within 5 s.
-- Tap **`KEY0`** twice (`SW2` down): two Marines are added to the game, reported by the board in
-  its next reply. (Shown on the board on Nov 30 in a two-squad game; rehearse it in this scenario.)
-- Say the honest result (from the measured layouts, not this demo layout): "Regrouping works, but it lost more fights than plain attacking:
-  2 of 10 waves vs 10 of 10, on the board and in the model. Our enemy strength counts Roaches, not
-  their health, so a half-won fight looks hopeless and the squad retreats under fire."
+
+**Then step through the state machine with the keys** (`SW1` up, `SW2` down):
+
+```bash
+tools/demo.sh scenario state_tour
+```
+
+Two 3-Marine squads against 4 Roaches (P_E = 4·4² = 64), both starting out of range.
+
+| You do | The board decides (VGA banner and colours) |
+|---|---|
+| nothing | both **REGROUP** (yellow): equal sizes, so A walks to B and B holds |
+| nothing | together, P_AB = 6² = 36 < 64: **FALLBACK** (blue). Already out of range, so they **hold safely** and wait; the cyan cross sits on them |
+| `KEY0` × 3 | each Marine joins the smaller squad, at its centre. P_AB 49, 64, then 81 ≥ 64 + 8 (hysteresis): both **ATTACK** (green) |
+| `SW2` up, `KEY0` × 1–2 | Roaches added: P_E 100 or 144 > P_AB, so back to **FALLBACK**; now in range, they retreat |
+| nothing | chased into a corner with nowhere further to go: **last stand** (orange), fight to the end |
+
+The safe hold lasts until the map's own timer ends the round (about 80 s), so there is time to
+explain the screen before pressing `KEY0`. Key presses mark the run "NOT A CLEAN RUN": correct,
+it is a demonstration, not a measurement. While the squads are together they share strength
+(P_AB) but each keeps its own state: at exactly 64 vs 64 a squad already attacking stays green,
+one coming from REGROUP waits for 72. One squad attacking alone needs the squads apart (`strong_a`).
+If the live last stand doesn't happen in time, move on and cite the simulated `cornered_last_stand`
+case; the corrupted-packet step matters more.
+- Say the honest result (from the measured layouts, December 2 rules, not this demo layout):
+  "Regrouping works, but it lost more fights than plain attacking: 2 of 10 waves vs 10 of 10, on
+  the board and in the model, run for run. Our enemy strength counts Roaches, not their health, so
+  a half-won fight looks hopeless; the squad falls back, gets chased into a corner and makes its
+  last stand there."
 
 ## 4. Corrupted packet and recovery (Hafsa, 1 min)
 
@@ -108,15 +145,15 @@ tools/demo.sh badframe      # press Enter between the three steps
 
 ## 6. Verification (Hafsa or Marlin, 30 s)
 
-Point at the `check` output from setup: 2,496 frames over the real UART, every reply byte equal to
+Point at the `check` output from setup: 2,951 frames over the real UART, every reply byte equal to
 the independent Python reference; the same vectors pass in simulation (Questa and Verilator)
 through the board's UART pin. Plus `tb_lanchester` (squad FSM alone) and `tb_vga_frame` (a full
 VGA frame captured to an image).
 
 ## 7. Quartus summary (Marlin, 30 s)
 
-On the Flow Summary: **20,255 LEs (41 %), 5,900 registers, 280 memory bits, 88 embedded
-multipliers, 0 PLLs**; TimeQuest: **+3.471 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
+On the Flow Summary: **20,546 LEs (41 %), 5,874 registers, 280 memory bits, 96 embedded
+multipliers, 0 PLLs**; TimeQuest: **+3.742 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
 the logic because it tests all 16 Marines, 16 Roaches and 16 lines in parallel for every pixel.
 
 Changes from the proposal, if asked: the reset is KEY0+KEY1 held, because single presses

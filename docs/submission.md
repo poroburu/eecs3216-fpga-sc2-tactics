@@ -4,9 +4,9 @@ Mapped to the course director's November 28, 2026 announcement. Demo: December 2
 assigned lab section, LAS 1004 (60 %). Report, video and code zip: Friday, December 4, 23:59 on
 eClass (40 %). Tier A, so the mark is out of 100 %.
 
-Submitted build: December 1, 2026, with the VGA view fix. `sc2fpga.sof` SHA-256
-`58c09cca6b10cb591e81e63420add551e5669f42ae5cf05b65d457ac952556fb`.
-On the board: `hw_check` 2496/2496 and `badframe` PASS.
+Submitted build: December 2, 2026, with the VGA view fix and the new REGROUP / FALLBACK / last-stand
+rules. `sc2fpga.sof` SHA-256 `7ba59dc24d5f4dbd985422510d8a6db0d9146b715d2385911619bcf667fb54c2`.
+On the board: `hw_check` 2951/2951 and `badframe` PASS.
 
 ## Part 1: lab demonstration (60 %)
 
@@ -15,7 +15,7 @@ Each member's part and likely questions are in [walkthrough.md](walkthrough.md#7
 
 | Marked item | Demo step |
 |---|---|
-| Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2496/2496) |
+| Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2951/2951) |
 | Squads attack / regroup / fall back; VGA bars while paused | 3 (`regroup_demo`, `SW8`) |
 | Same-start fights, SW1 on vs off | 3: quote the 60-run board result; regrouping did not help |
 | Corrupted packet → LEDR1, HEX5:4 = 01, next packet OK | 4 (`tools/demo.sh badframe`, checked on the board Dec 1) |
@@ -57,25 +57,26 @@ in the VGA paragraph, and refer to it in the text ("Fig. 2 shows how to read the
 
 > Fig. 2. VGA output, simulated from the `VGA_R/G/B` pins (640×480 at 60 Hz). (a) Squad A attacks
 > while squad B regroups on it; the magenta crosshair is B's rally point. (b) Both squads are
-> together but weaker than the Roaches (P_AB = 36 < P_E = 64), so both fall back; the cyan
-> crosshairs are their retreat points. Numbered elements are explained in the key.
+> together but weaker than the Roaches (P_AB = 36 < P_E = 64) and in their range, so both fall
+> back to one shared retreat point, the cyan crosshair, kept inside the arena. Numbered elements
+> are explained in the key.
 
 If page space is tight, use panel (a) alone and keep the full key in the walkthrough
 ([walkthrough.md](walkthrough.md#reading-the-vga-screen)). The same numbers work as captions in the video.
 
-**Page 4 resource numbers, from the submitted build (December 1, Quartus Prime Lite 25.1std,
+**Page 4 resource numbers, from the submitted build (December 2, Quartus Prime Lite 25.1std,
 10M50DAF484C7G):**
 
 | Metric | Value |
 |---|---|
-| Logic elements | 20,255 / 49,760 (41 %) |
-| Combinational functions | 19,256 |
-| Dedicated logic registers | 5,900 |
+| Logic elements | 20,546 / 49,760 (41 %) |
+| Combinational functions | 19,567 |
+| Dedicated logic registers | 5,874 |
 | Memory bits | 280 / 1,677,312 (< 1 %) |
-| Embedded multiplier 9-bit elements | 88 / 288 (31 %) |
+| Embedded multiplier 9-bit elements | 96 / 288 (33 %) |
 | PLLs | 0 / 4 |
 | Pins | 121 / 360 |
-| Fmax constraint / setup slack | 50 MHz / +3.471 ns (slow 85 °C); hold +0.113 ns |
+| Fmax constraint / setup slack | 50 MHz / +3.742 ns (slow 85 °C); hold +0.147 ns |
 
 The course deducts marks if the synthesized design uses fewer resources than the report claims.
 If any RTL changes before submission, recompile with `tools/qbuild.sh quartus/sc2fpga sc2fpga` and

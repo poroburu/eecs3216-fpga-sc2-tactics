@@ -14,7 +14,7 @@ from host.sc2fpga.protocol import (
 )
 from host.sc2fpga.reference import (
     select_targets, expected_cycles, expected_reply, reply_for_bytes, threshold, LanchesterState,
-    K_MARINE, K_ROACH, HYST_MARGIN, FB_TIMEOUT, FALLBACK_STEP,
+    K_MARINE, K_ROACH, HYST_MARGIN, FB_TIMEOUT, FALLBACK_STEP, ARENA_Y,
 )
 from host.sc2fpga.transport import Model
 from host.sc2fpga import vectors
@@ -161,11 +161,18 @@ def two_squads(na, ay, nb, by, ne, x=400, enemy=(900, 520), snap=1):
 APART, NEAR = (520, 360), (450, 430)       # squad centroids ~10 vs ~1.25 map units apart
 
 
+def in_range(na, nb, ne):
+    """Squads together, Roaches about 7 map units away (in range), room to retreat (not cornered)."""
+    return two_squads(na, NEAR[0], nb, NEAR[1], ne, x=500, enemy=(600, 440))
+
+
 class LanchesterTests(unittest.TestCase):
     def setUp(self):
         self.lc = LanchesterState()
 
     def step(self, snap, regroup_en=1, cautious=0, reckless=0):
+        from host.sc2fpga.reference import _centroid
+        self.lc_centroid_b = _centroid([f for f, q in zip(snap.friends, snap.squads) if q == 1])
         return self.lc.step(snap, FOCUS, regroup_en, cautious, reckless)
 
     def test_strengths(self):
@@ -176,11 +183,26 @@ class LanchesterTests(unittest.TestCase):
         r = self.step(two_squads(6, APART[0], 6, APART[1], 3))     # 36 >= 36 each
         self.assertEqual((r.state_a, r.state_b, r.together), (SQ_ATTACK, SQ_ATTACK, False))
 
-    def test_weak_and_apart_regroup_towards_each_other(self):
+    def test_weak_and_apart_regroup_equal_sizes_a_walks_b_holds(self):
         r = self.step(two_squads(5, APART[0], 5, APART[1], 4))     # 25 < 64 alone, 100 combined
         self.assertEqual((r.state_a, r.state_b), (SQ_REGROUP, SQ_REGROUP))
-        self.assertEqual(r.rally_a[1] // 10, APART[1] // 10)       # A rallies on B's centroid and vice versa
-        self.assertEqual(r.rally_b[1] // 10, APART[0] // 10)
+        self.assertEqual(r.rally_a[1] // 10, APART[1] // 10)       # A walks to B's centroid
+        self.assertEqual(r.rally_b[1] // 10, APART[1] // 10)       # B holds at its own centroid
+
+    def test_regroup_smaller_squad_walks_to_larger(self):
+        r = self.step(two_squads(5, APART[0], 3, APART[1], 4))     # A 5 > B 3
+        self.assertEqual((r.state_a, r.state_b), (SQ_REGROUP, SQ_REGROUP))
+        self.assertEqual(r.rally_a[1] // 10, APART[0] // 10)       # A (larger) holds
+        self.assertEqual(r.rally_b[1] // 10, APART[0] // 10)       # B walks to A
+        self.lc.reset()
+        r = self.step(two_squads(3, APART[0], 5, APART[1], 4))     # A 3 < B 5
+        self.assertEqual(r.rally_a[1] // 10, APART[1] // 10)       # A walks to B
+        self.assertEqual(r.rally_b[1] // 10, APART[1] // 10)       # B holds
+
+    def test_regroup_towards_attacking_squad(self):
+        r = self.step(two_squads(6, APART[0], 3, APART[1], 3))     # A 36 >= 36 attacks, B 9 regroups
+        self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_REGROUP))
+        self.assertEqual(r.rally_b[1] // 10, APART[0] // 10)       # B walks to the attacking A
 
     def test_together_and_strong_enough_attack(self):
         self.step(two_squads(5, APART[0], 5, APART[1], 4))
@@ -188,37 +210,65 @@ class LanchesterTests(unittest.TestCase):
         self.assertTrue(r.together)
         self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_ATTACK))
 
-    def test_too_weak_combined_falls_back_away_from_enemy(self):
-        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))       # 49 < 64
+    def test_too_weak_combined_in_range_retreats_away_from_enemy(self):
+        # Roaches 7 map units to the +x side (in range). B (4) is larger, so it leads: one step to -x,
+        # and to -y away from the Roaches, clamped to the arena edge. A (3) follows B's retreat.
+        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4, x=500, enemy=(600, 440)))   # 49 < 64
         self.assertEqual((r.state_a, r.state_b), (SQ_FALLBACK, SQ_FALLBACK))
-        self.assertLess(r.rally_a[0], 400)                         # enemy is to the +x side, retreat to -x
-        self.assertEqual(r.rally_a[0], 400 + 6 - FALLBACK_STEP)
+        cb = self.lc_centroid_b
+        self.assertEqual(r.rally_b, (cb[0] - FALLBACK_STEP, ARENA_Y[0]))
+        self.assertEqual(r.rally_a, r.rally_b)
+        self.assertFalse(r.last_a)
 
-    def test_fallback_point_latched(self):
-        first = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4)).rally_a
-        later = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4, x=350)).rally_a
-        self.assertEqual(first, later)
+    def test_fallback_out_of_range_holds(self):
+        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))       # Roaches 30 units away
+        self.assertEqual(r.state_a, SQ_FALLBACK)
+        self.assertEqual(r.rally_b, self.lc_centroid_b)             # leader B stays put
+        self.assertEqual(r.rally_a, r.rally_b)                      # A joins it
 
-    def test_last_stand_after_timeout(self):
-        states = [self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4)) for _ in range(FB_TIMEOUT)]
+    def test_retreat_point_follows_the_squad(self):
+        first = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4, x=500, enemy=(600, 440))).rally_a
+        later = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4, x=490, enemy=(600, 440))).rally_a
+        self.assertEqual(later[0], first[0] - 10)
+
+    def test_cornered_in_range_last_stand(self):
+        # squads against the -x / +y corner, Roaches 4-6 units away: nowhere further to go
+        r = self.step(two_squads(3, 540, 4, 540, 4, x=380, enemy=(440, 440)))
+        self.assertEqual((r.state_a, r.last_a, r.state_b, r.last_b), (SQ_ATTACK, True, SQ_ATTACK, True))
+
+    def test_last_stand_after_timeout_in_range(self):
+        states = [self.step(in_range(3, 4, 4)) for _ in range(FB_TIMEOUT)]   # in range, never cornered
         self.assertTrue(all(r.state_a == SQ_FALLBACK for r in states[:-1]))
         self.assertEqual((states[-1].state_a, states[-1].last_a), (SQ_ATTACK, True))
-        r = self.step(two_squads(2, NEAR[0], 4, NEAR[1], 4))       # casualties do not cancel it
+        r = self.step(in_range(2, 4, 4))                           # casualties do not cancel it
         self.assertEqual((r.state_a, r.last_a), (SQ_ATTACK, True))
+
+    def test_holding_out_of_range_is_safe(self):
+        for _ in range(3 * FB_TIMEOUT):
+            r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))   # Roaches 30 units away
+        self.assertEqual((r.state_a, r.last_a, r.state_b, r.last_b), (SQ_FALLBACK, False, SQ_FALLBACK, False))
+        self.assertEqual(self.lc.sq[0].fb_cnt, 0)
+
+    def test_reinforcements_while_holding_attack(self):
+        self.step(two_squads(3, NEAR[0], 3, NEAR[1], 4))           # 36 < 64: FALLBACK, out of range: hold
+        r = self.step(two_squads(4, NEAR[0], 4, NEAR[1], 4))       # 64 < 64 + 8: still holding
+        self.assertEqual(r.state_a, SQ_FALLBACK)
+        r = self.step(two_squads(5, NEAR[0], 4, NEAR[1], 4))       # 81 >= 72: both attack
+        self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_ATTACK))
 
     def _into_last_stand(self):
         for _ in range(FB_TIMEOUT):
-            r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))
+            r = self.step(in_range(3, 4, 4))
         self.assertTrue(r.last_a and r.last_b)
 
     def test_new_wave_releases_last_stand(self):
         self._into_last_stand()
-        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 5))
+        r = self.step(in_range(3, 4, 5))
         self.assertEqual((r.state_a, r.last_a), (SQ_FALLBACK, False))
 
     def test_reinforcement_releases_last_stand(self):
         self._into_last_stand()
-        r = self.step(two_squads(4, NEAR[0], 4, NEAR[1], 4))       # A grows 3 -> 4: re-evaluated from ATTACK
+        r = self.step(in_range(4, 4, 4))                           # A grows 3 -> 4: re-evaluated from ATTACK
         self.assertFalse(r.last_a)
         self.assertEqual(r.state_a, SQ_ATTACK)                     # 64 >= 64, no hysteresis when leaving ATTACK
         self.assertTrue(r.last_b)                                  # B did not grow
