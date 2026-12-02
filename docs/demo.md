@@ -57,6 +57,27 @@ tools/demo.sh watch         # real-time SC2 window, 3 s countdown
 
 ## 3. The two-squad Lanchester controller (Vladislav runs the switches, Vaughn explains the screen, 2 min)
 
+**First, what `SW1` is for: off, then on, same layout and seed (`safe_hold`, about 50 s).** Two
+squads of 3 Marines against 4 Roaches: too weak even together (36 vs 64). Three more Marines
+arrive about 11 s after GO in both runs. This is the layout where the measured comparison shows
+SW1's benefit most clearly (7 of 10 waves won with `SW1` on, 0 of 10 off; `docs/results.md`).
+
+```bash
+tools/demo.sh scenario safe_hold 3      # SW1 DOWN first, SW0 up
+tools/demo.sh scenario safe_hold 3      # then SW1 UP
+```
+
+- `SW1` down: banner shows both squads ATTACK (green), target lines at once; all 6 charge and are
+  wiped out before the reinforcement arrives ("WAVE LOST").
+- `SW1` up: yellow (REGROUP) while they gather, then blue (FALLBACK) and the cyan hold cross: they
+  wait out of range, no one shooting. When the 3 extra Marines appear the combined bar passes the
+  threshold, both turn green and attack ("WAVE WON" on seed 3 in the recorded runs; real time can
+  differ slightly from the recorded step-mode runs).
+- `SW0` is independent: it picks every Marine's target in both runs; `SW1` only decides whether a
+  squad uses it (ATTACK) or walks to its rally point (REGROUP, FALLBACK).
+
+Then, if time allows, the regroup walk:
+
 ```bash
 tools/demo.sh scenario regroup_demo     # SW0 and SW1 up first
 ```
@@ -65,7 +86,8 @@ tools/demo.sh scenario regroup_demo     # SW0 and SW1 up first
 of range, and Squad B starts in the far upper corner, about 14 map units away. (In the measured
 layouts the squads start only 6.5 units apart, already almost "together", so the regroup lasts a
 single decision and is hard to see.) It is a demo layout only; the SW1 on/off numbers come from the
-three measured layouts.
+six measured layouts. Honest note: in those, regrouping across a gap did not win more waves, because
+the Roaches follow the weak squad as it walks back (`docs/results.md`).
 
 The SC2 window first shows what to expect for the current `SW1` position while the PC walks the
 squads to their start spots (that walk is setup, not the board). Then a 6 s countdown runs with
@@ -113,11 +135,12 @@ it is a demonstration, not a measurement. While the squads are together they sha
 one coming from REGROUP waits for 72. One squad attacking alone needs the squads apart (`strong_a`).
 If the live last stand doesn't happen in time, move on and cite the simulated `cornered_last_stand`
 case; the corrupted-packet step matters more.
-- Say the honest result (from the measured layouts, not this demo layout): "Counting Roaches
-  only, regrouping lost more fights than plain attacking: 2 of 10 waves vs 10 of 10, because a
-  half-won fight looked hopeless and the squad retreated. We changed enemy strength to firepower
-  × health, 4·M·ΣHP/145, and it now wins 9 of 10, identical on the board and in the model. Plain
-  attack still wins 10 of 10 on that layout because the squads start close together."
+- Say the honest result (six layouts, predictions written before the runs, board identical to the
+  model): "Holding out of range until reinforcements arrive works: 7 of 10 waves won against 0 of
+  10 when everyone charges. Walking back to regroup did not win more waves, because the Roaches
+  follow the weak squad. And counting Roach health matters: with Roaches counted only by number,
+  a half-won fight looked hopeless and the squad retreated (2 of 10 waves); with firepower × health
+  it wins 9 of 10."
 
 ## 4. Corrupted packet and recovery (Hafsa, 1 min)
 

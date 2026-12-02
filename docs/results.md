@@ -318,6 +318,188 @@ Same layouts, seeds and settings as above. **The board (`--sw1 1`) again gave ex
 
 </details>
 
+## What SW1 is for, tested: six layouts with predictions written first, December 2, 2026
+
+SW1's intent is to avoid fighting piecemeal: a squad too weak alone joins the other before engaging
+(REGROUP); when even together they are too weak, they leave Roach range and hold safely (FALLBACK)
+until reinforcements make them strong enough. Three new layouts were added to test this, and the
+predictions for all six were written down and committed (`scenarios/README.md`, commit `c1de64c`)
+before any run. Settings as above (FOCUS, tuned threshold, seeds 1–10, first wave only). New
+measures: **held** (the map timer ended the round with Marines holding safely; these runs were
+counted as lost before), Marines lost before both squads were in contact, decisions with exactly
+one squad in contact (a Marine within attack reach of a living Roach), Roaches killed and HP dealt.
+
+**Board:** all 60 `SW1`-on runs identical to the model, run for run (0 link errors, 0 truncated
+steps, median round trip ≤ 24.4 ms, every run clean): `docs/evidence/sw1_board.jsonl`. `SW1`-off
+rows are from the model (`docs/evidence/sw1_model.jsonl`); `SW1` off forces ATTACK, and on November
+30 the board matched the model for all 30 off runs.
+
+| Layout | SW1 | Runs | Won / held / lost | Survivors when together | Survivors at end | Marines lost before both squads in contact | Decisions with one squad fighting alone | Roaches killed | Roach HP dealt | Score | Length (loops) | Off-screen rally point |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `regroup_wins` | on | 10 | 9/0/1 | 7.6 (10/10) | 2.2 | 1.0 (10/10) | 5.1 | 2.9 | 413 | 23.2 | 324 | 0 |
+| `regroup_wins` | off | 10 | 10/0/0 | 7.6 (10/10) | 3.8 | 1.0 (10/10) | 5.0 | 3.0 | 426 | 25.8 | 275 | 0 |
+| `both_weak` | on | 10 | 0/2/8 | 5.8 (10/10) | 0.8 | 1.1 (10/10) | 8.7 | 0.4 | 142 | -0.4 | 566 | 0 |
+| `both_weak` | off | 10 | 0/0/10 | 5.6 (10/10) | 0.0 | 1.6 (10/10) | 5.1 | 0.3 | 159 | -1.6 | 165 | 0 |
+| `strong_a` | on | 10 | 9/1/0 | 6.1 (9/10) | 3.5 | 0.6 (9/10) | 4.1 | 2.7 | 239 | 21.5 | 338 | 0 |
+| `strong_a` | off | 10 | 8/0/2 | 6.1 (9/10) | 3.0 | 0.7 (9/10) | 4.0 | 2.8 | 247 | 22.2 | 204 | 0 |
+| `regroup_wide` | on | 10 | 9/0/1 | 7.6 (10/10) | 2.4 | 1.0 (10/10) | 6.8 | 2.9 | 409 | 23.2 | 346 | 0 |
+| `regroup_wide` | off | 10 | 9/0/1 | 7.0 (10/10) | 2.3 | 1.2 (10/10) | 7.1 | 2.9 | 411 | 23.4 | 338 | 0 |
+| `regroup_wide_4` | on | 10 | 0/1/9 | 6.6 (10/10) | 0.5 | 1.2 (9/10) | 9.5 | 0.9 | 215 | 3.4 | 481 | 0 |
+| `regroup_wide_4` | off | 10 | 0/0/10 | 6.3 (10/10) | 0.0 | 1.3 (10/10) | 7.6 | 1.8 | 319 | 12.0 | 337 | 0 |
+| `safe_hold` | on | 10 | 7/0/3 | 6.0 (10/10) | 2.0 | 0.0 (10/10) | 1.6 | 3.6 | 558 | 30.2 | 621 | 0 |
+| `safe_hold` | off | 10 | 0/0/10 | 6.0 (10/10) | 0.0 | 0.1 (10/10) | 3.0 | 0.9 | 215 | 4.5 | 206 | 0 |
+
+Against the predictions:
+
+- **`safe_hold`: prediction met.** With `SW1` on the squads regrouped, fell back out of range and
+  held without losing a Marine until the reinforcement (+3 Marines at loop 240, the same in both
+  settings), then attacked with 9 and **won 7 of 10**. With `SW1` off all 6 charged 4 Roaches and
+  were wiped out by about loop 200 (**0 of 10**), before help arrived. This is the clearest
+  evidence for SW1: not fighting a battle you can't win yet.
+- **`regroup_wide` (3 + 5, 9 units apart): prediction not met.** No meaningful difference: 9 of 10
+  waves either way, 6.8 vs 7.1 decisions with one squad alone, 1.0 vs 1.2 Marines lost before both
+  were in contact.
+- **`regroup_wide_4` (3 + 4): prediction not met.** Both settings lose (0 of 10 won; one `SW1`-on
+  run held until the timer). With `SW1` on the squads killed fewer Roaches (0.9 vs 1.8): 7 Marines
+  (49 vs 36) have little margin, so after a casualty or two P_AB drops below the still-healthy
+  Roaches' P_E and they fall back mid-fight, ending in a last stand (every lost `SW1`-on run).
+- Controls: `regroup_wins` 9 vs 10 won, `both_weak` 0 won either way (`SW1` on: 2 held), `strong_a`
+  9 (+1 held) vs 8.
+
+**Why regrouping across a gap did not help (seed 1 decision log):** Squad A starts at 6 map units,
+inside the Roaches' notice, so they follow it as it walks back to B (Roach centroid x 27.2 → 32.5
+between loops 80 and 120). The squads do meet, but the Roaches arrive with them and A, in front,
+takes the first hits. A's first contact is at loop 8 and B's at loop 64–72 in both settings. A
+regroup only avoids piecemeal fighting if the weak squad can move before the enemy engages it,
+which these layouts (built on the map's own spawn, Roaches near the Marines) do not allow.
+
+<details><summary>Per-run results (model; board identical for <code>SW1</code> on)</summary>
+
+| Layout | Seed | SW1 | Wave | Score | Loops | Together at loop | Survivors together | Survivors end | Contact A / B (loop) | Lost before both | Alone decisions | Roaches killed | States seen |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `regroup_wins` | 1 | on | won | 24 | 328 | 24 | 7 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 1 | off | won | 26 | 272 | 24 | 7 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 2 | on | won | 24 | 336 | 24 | 8 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 2 | off | won | 25 | 280 | 24 | 8 | 3 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 3 | on | lost | 13 | 392 | 24 | 8 | 0 | 8 / 48 | 1 | 5 | 2 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wins` | 3 | off | won | 26 | 272 | 24 | 8 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 4 | on | won | 24 | 344 | 24 | 7 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 4 | off | won | 26 | 296 | 24 | 7 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 5 | on | won | 24 | 320 | 24 | 7 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 5 | off | won | 26 | 272 | 24 | 7 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 6 | on | won | 26 | 288 | 24 | 8 | 4 | 8 / 56 | 1 | 6 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 6 | off | won | 26 | 256 | 24 | 8 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 7 | on | won | 24 | 344 | 24 | 7 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 7 | off | won | 26 | 272 | 24 | 7 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 8 | on | won | 25 | 280 | 24 | 8 | 3 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 8 | off | won | 25 | 280 | 24 | 8 | 3 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 9 | on | won | 23 | 312 | 24 | 8 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 9 | off | won | 26 | 272 | 24 | 8 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `regroup_wins` | 10 | on | won | 25 | 296 | 24 | 8 | 3 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `regroup_wins` | 10 | off | won | 26 | 280 | 24 | 8 | 4 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `both_weak` | 1 | on | lost | -5 | 200 | 24 | 6 | 0 | 8 / 88 | 1 | 8 | 0 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 1 | off | lost | 6 | 168 | 24 | 6 | 0 | 8 / 56 | 2 | 6 | 1 | ATTACK |
+| `both_weak` | 2 | on | lost | 5 | 272 | 24 | 6 | 0 | 8 / 104 | 1 | 11 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 2 | off | lost | -4 | 152 | 24 | 5 | 0 | 8 / 48 | 2 | 5 | 0 | ATTACK |
+| `both_weak` | 3 | on | lost | -5 | 216 | 24 | 6 | 0 | 8 / 104 | 0 | 8 | 0 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 3 | off | lost | -5 | 176 | 24 | 6 | 0 | 8 / 48 | 1 | 5 | 0 | ATTACK |
+| `both_weak` | 4 | on | lost | -5 | 216 | 24 | 6 | 0 | 8 / 64 | 1 | 7 | 0 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 4 | off | lost | -5 | 168 | 24 | 6 | 0 | 8 / 48 | 1 | 5 | 0 | ATTACK |
+| `both_weak` | 5 | on | lost | -5 | 216 | 24 | 6 | 0 | 8 / 88 | 1 | 10 | 0 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 5 | off | lost | -5 | 184 | 24 | 6 | 0 | 8 / 48 | 0 | 5 | 0 | ATTACK |
+| `both_weak` | 6 | on | held | 8 | 1872 | 24 | 6 | 4 | 8 / 80 | 1 | 9 | 1 | FALLBACK, REGROUP |
+| `both_weak` | 6 | off | lost | -5 | 176 | 24 | 6 | 0 | 8 / 48 | 2 | 5 | 0 | ATTACK |
+| `both_weak` | 7 | on | lost | 5 | 400 | 24 | 6 | 0 | 8 / 72 | 1 | 8 | 1 | ATTACK, FALLBACK, REGROUP |
+| `both_weak` | 7 | off | lost | 5 | 168 | 24 | 6 | 0 | 8 / 48 | 2 | 5 | 1 | ATTACK |
+| `both_weak` | 8 | on | lost | -5 | 240 | 24 | 6 | 0 | 8 / 104 | 2 | 10 | 0 | ATTACK, FALLBACK, REGROUP |
+| `both_weak` | 8 | off | lost | 6 | 168 | 24 | 6 | 0 | 8 / 48 | 2 | 5 | 1 | ATTACK |
+| `both_weak` | 9 | on | held | 8 | 1840 | 24 | 6 | 4 | 8 / 96 | 1 | 9 | 1 | FALLBACK, REGROUP |
+| `both_weak` | 9 | off | lost | -5 | 152 | 24 | 5 | 0 | 8 / 48 | 1 | 5 | 0 | ATTACK |
+| `both_weak` | 10 | on | lost | -5 | 184 | 24 | 4 | 0 | 8 / 56 | 2 | 7 | 0 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `both_weak` | 10 | off | lost | -4 | 136 | 24 | 4 | 0 | 8 / 48 | 3 | 5 | 0 | ATTACK |
+| `strong_a` | 1 | on | won | 28 | 160 | 24 | 6 | 4 | 8 / 56 | 0 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 1 | off | won | 28 | 168 | 16 | 6 | 4 | 8 / 48 | 0 | 5 | 3 | ATTACK |
+| `strong_a` | 2 | on | won | 28 | 160 | 16 | 5 | 3 | 8 / 48 | 0 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 2 | off | won | 28 | 160 | 16 | 5 | 3 | 8 / 40 | 0 | 4 | 3 | ATTACK |
+| `strong_a` | 3 | on | won | 27 | 208 | 24 | 8 | 5 | 8 / 48 | 0 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 3 | off | won | 27 | 208 | 24 | 8 | 5 | 8 / 48 | 0 | 5 | 3 | ATTACK |
+| `strong_a` | 4 | on | won | 27 | 192 | 24 | 8 | 5 | 8 / 48 | 1 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 4 | off | won | 27 | 200 | 24 | 8 | 5 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `strong_a` | 5 | on | won | 28 | 272 | 16 | 4 | 2 | 8 / 56 | 0 | 5 | 3 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `strong_a` | 5 | off | lost | 17 | 288 | 16 | 4 | 0 | 8 / 56 | 1 | 3 | 2 | ATTACK |
+| `strong_a` | 6 | on | won | 17 | 192 | 16 | 5 | 2 | 8 / 40 | 1 | 3 | 3 | ATTACK, REGROUP |
+| `strong_a` | 6 | off | won | 17 | 184 | 16 | 5 | 2 | 8 / 48 | 1 | 5 | 3 | ATTACK |
+| `strong_a` | 7 | on | won | 25 | 240 | 16 | 7 | 3 | 8 / 48 | 2 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 7 | off | won | 25 | 248 | 16 | 7 | 3 | 8 / 48 | 2 | 5 | 3 | ATTACK |
+| `strong_a` | 8 | on | held | 0 | 1592 | – | – | 3 | – / – | – | 0 | 0 | ATTACK, FALLBACK |
+| `strong_a` | 8 | off | lost | 18 | 232 | – | – | 0 | – / 56 | – | 0 | 2 | ATTACK |
+| `strong_a` | 9 | on | won | 27 | 216 | 16 | 8 | 5 | 8 / 48 | 0 | 5 | 3 | ATTACK, REGROUP |
+| `strong_a` | 9 | off | won | 27 | 208 | 16 | 8 | 5 | 8 / 48 | 0 | 5 | 3 | ATTACK |
+| `strong_a` | 10 | on | won | 8 | 144 | 16 | 4 | 3 | 8 / 56 | 1 | 3 | 3 | ATTACK, REGROUP |
+| `strong_a` | 10 | off | won | 8 | 144 | 16 | 4 | 3 | 8 / 56 | 1 | 3 | 3 | ATTACK |
+| `regroup_wide` | 1 | on | won | 26 | 312 | 48 | 8 | 4 | 8 / 72 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 1 | off | won | 25 | 312 | 48 | 7 | 3 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 2 | on | won | 26 | 304 | 48 | 8 | 4 | 8 / 64 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 2 | off | won | 24 | 352 | 40 | 7 | 2 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 3 | on | won | 24 | 376 | 48 | 8 | 2 | 8 / 72 | 1 | 8 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 3 | off | won | 25 | 304 | 40 | 8 | 3 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 4 | on | won | 25 | 320 | 40 | 7 | 3 | 8 / 64 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 4 | off | won | 24 | 368 | 40 | 7 | 2 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 5 | on | won | 23 | 408 | 40 | 7 | 1 | 8 / 72 | 1 | 8 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 5 | off | won | 26 | 296 | 48 | 7 | 4 | 8 / 72 | 1 | 8 | 3 | ATTACK |
+| `regroup_wide` | 6 | on | won | 24 | 320 | 40 | 8 | 3 | 8 / 64 | 1 | 6 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 6 | off | won | 23 | 416 | 48 | 7 | 1 | 8 / 64 | 2 | 7 | 3 | ATTACK |
+| `regroup_wide` | 7 | on | won | 25 | 304 | 40 | 7 | 3 | 8 / 64 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 7 | off | won | 24 | 344 | 40 | 7 | 2 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 8 | on | lost | 13 | 384 | 40 | 7 | 0 | 8 / 64 | 1 | 4 | 2 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide` | 8 | off | lost | 13 | 352 | 40 | 6 | 0 | 8 / 64 | 2 | 7 | 2 | ATTACK |
+| `regroup_wide` | 9 | on | won | 23 | 416 | 40 | 8 | 1 | 8 / 64 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 9 | off | won | 24 | 344 | 40 | 7 | 2 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide` | 10 | on | won | 23 | 320 | 40 | 8 | 3 | 8 / 64 | 1 | 7 | 3 | ATTACK, REGROUP |
+| `regroup_wide` | 10 | off | won | 26 | 296 | 40 | 7 | 4 | 8 / 64 | 1 | 7 | 3 | ATTACK |
+| `regroup_wide_4` | 1 | on | lost | 4 | 344 | 40 | 7 | 0 | 8 / 64 | 1 | 9 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 1 | off | lost | 14 | 400 | 40 | 7 | 0 | 8 / 64 | 1 | 7 | 2 | ATTACK |
+| `regroup_wide_4` | 2 | on | lost | 4 | 272 | 48 | 7 | 0 | 8 / 64 | 1 | 7 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 2 | off | lost | 4 | 288 | 40 | 6 | 0 | 8 / 72 | 1 | 8 | 1 | ATTACK |
+| `regroup_wide_4` | 3 | on | lost | 4 | 328 | 40 | 7 | 0 | 8 / 64 | 1 | 11 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 3 | off | lost | 14 | 368 | 40 | 7 | 0 | 8 / 72 | 1 | 8 | 2 | ATTACK |
+| `regroup_wide_4` | 4 | on | held | -2 | 1856 | 48 | 6 | 5 | 8 / – | – | 9 | 0 | FALLBACK, REGROUP |
+| `regroup_wide_4` | 4 | off | lost | 14 | 296 | 40 | 6 | 0 | 8 / 72 | 2 | 8 | 2 | ATTACK |
+| `regroup_wide_4` | 5 | on | lost | 4 | 368 | 40 | 6 | 0 | 8 / 88 | 2 | 10 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 5 | off | lost | 14 | 368 | 40 | 6 | 0 | 8 / 64 | 1 | 7 | 2 | ATTACK |
+| `regroup_wide_4` | 6 | on | lost | 4 | 320 | 40 | 7 | 0 | 8 / 64 | 1 | 8 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 6 | off | lost | 14 | 360 | 40 | 6 | 0 | 8 / 72 | 2 | 8 | 2 | ATTACK |
+| `regroup_wide_4` | 7 | on | lost | 4 | 320 | 40 | 6 | 0 | 8 / 112 | 2 | 13 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 7 | off | lost | 14 | 296 | 40 | 6 | 0 | 8 / 64 | 1 | 7 | 2 | ATTACK |
+| `regroup_wide_4` | 8 | on | lost | 4 | 360 | 40 | 6 | 0 | 8 / 80 | 1 | 8 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 8 | off | lost | 4 | 288 | 40 | 5 | 0 | 8 / 64 | 2 | 7 | 1 | ATTACK |
+| `regroup_wide_4` | 9 | on | lost | 4 | 328 | 40 | 7 | 0 | 8 / 64 | 1 | 10 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 9 | off | lost | 14 | 368 | 40 | 7 | 0 | 8 / 72 | 1 | 8 | 2 | ATTACK |
+| `regroup_wide_4` | 10 | on | lost | 4 | 312 | 40 | 7 | 0 | 8 / 64 | 1 | 10 | 1 | ATTACK, FALLBACK, LAST STAND, REGROUP |
+| `regroup_wide_4` | 10 | off | lost | 14 | 336 | 40 | 7 | 0 | 8 / 72 | 1 | 8 | 2 | ATTACK |
+| `safe_hold` | 1 | on | lost | 12 | 696 | 8 | 6 | 0 | 320 / 320 | 0 | 10 | 2 | ATTACK, FALLBACK, LAST STAND |
+| `safe_hold` | 1 | off | lost | 6 | 200 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 2 | on | won | 36 | 576 | 8 | 6 | 3 | 304 / 304 | 0 | 0 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 2 | off | lost | 6 | 200 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 3 | on | won | 35 | 576 | 8 | 6 | 4 | 280 / 296 | 0 | 2 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 3 | off | lost | 6 | 200 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 4 | on | lost | 24 | 616 | 8 | 6 | 0 | 312 / 312 | 0 | 0 | 3 | ATTACK, FALLBACK |
+| `safe_hold` | 4 | off | lost | 5 | 208 | 8 | 6 | 0 | 32 / 56 | 1 | 3 | 1 | ATTACK |
+| `safe_hold` | 5 | on | won | 33 | 688 | 8 | 6 | 1 | 312 / 312 | 0 | 0 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 5 | off | lost | -4 | 200 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 0 | ATTACK |
+| `safe_hold` | 6 | on | won | 35 | 600 | 8 | 6 | 3 | 312 / 312 | 0 | 0 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 6 | off | lost | 5 | 208 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 7 | on | won | 35 | 568 | 8 | 6 | 3 | 280 / 296 | 0 | 2 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 7 | off | lost | 6 | 200 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 8 | on | lost | 23 | 672 | 8 | 6 | 0 | 304 / 304 | 0 | 0 | 3 | ATTACK, FALLBACK |
+| `safe_hold` | 8 | off | lost | 5 | 208 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 9 | on | won | 34 | 624 | 8 | 6 | 2 | 312 / 312 | 0 | 0 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 9 | off | lost | 5 | 232 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+| `safe_hold` | 10 | on | won | 35 | 592 | 8 | 6 | 4 | 288 / 304 | 0 | 2 | 4 | ATTACK, FALLBACK |
+| `safe_hold` | 10 | off | lost | 5 | 208 | 8 | 6 | 0 | 32 / 56 | 0 | 3 | 1 | ATTACK |
+
+</details>
+
 ## Lanchester calibration: is K_ROACH = 4 right? November 30, 2026
 
 N Marines fought M Roaches for N = 1–16, M = 1–8 and seeds 1–3: 384 fights

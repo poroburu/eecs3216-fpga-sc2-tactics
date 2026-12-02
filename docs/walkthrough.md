@@ -221,7 +221,13 @@ Honest result (board identical to the model run for run): regrouping worked mech
 2 of 10 waves against 10 of 10 for plain attack: a half-won fight looked hopeless, so the squad
 fell back, was chased into a corner without shooting and made its last stand there. With P_E from
 Roach health it wins 9 of 10. Plain attack still wins 10 of 10 there, because the squads start
-close enough to arrive together anyway (`docs/results.md`).
+close enough to arrive together anyway.
+
+Then we tested SW1's intent directly, with three more layouts and the predictions written down
+before any run. **Holding safely until reinforcements arrive works**: on `safe_hold` (3 + 3 Marines
+vs 4 Roaches, +3 Marines after 11 s) SW1 on won 7 of 10, SW1 off 0 of 10. **Regrouping across a
+gap did not help**: the Roaches follow the weak squad as it walks back, so the fight comes along
+(`regroup_wide`: 9 vs 9 waves). All runs and both failed predictions are in `docs/results.md`.
 
 **`SW0` and `SW1` are independent.** The board picks a target for every Marine on every frame
 (`SW0`: CLOSEST or FOCUS). `SW1` decides whether a squad uses it: in ATTACK (and last stand) the

@@ -67,6 +67,11 @@ exactly one squad in contact (a squad is in contact when one of its Marines is w
 of a living Roach); Roaches killed and Roach HP dealt; score and length. The cornered last stand is
 checked by the directed simulation case `cornered_last_stand`, not by a scripted game.
 
+Outcome (December 2, model and board identical; `docs/results.md`): prediction 2 met (`safe_hold`
+7 of 10 won with SW1 on, 0 of 10 off); prediction 1 not met (`regroup_wide` 9 vs 9, `regroup_wide_4`
+0 vs 0; the Roaches follow the weak squad as it walks back). The layouts were not changed after
+the runs.
+
 `state_tour.json` (3 + 3 Marines, apart and out of range, vs 4 Roaches) is the second demo
 layout: REGROUP, then FALLBACK into a safe hold, then KEY0 reinforcements make both squads ATTACK
 (see `docs/demo.md` step 3). It is not in the comparison either.
