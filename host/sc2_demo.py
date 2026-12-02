@@ -13,7 +13,7 @@ Board controls (V2 / --two-squads):
   KEY0 add one unit   KEY1 remove one unit   KEY0+KEY1 held ~1 s: reset
 """
 from __future__ import annotations
-import argparse, json, os, sys, time
+import argparse, json, os, sys, textwrap, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -21,8 +21,25 @@ from sc2fpga.protocol import Snapshot, NO_TARGET, STATUS, OK, STATE_NAME, SQ_REG
 from sc2fpga import scenario as scen                                                # noqa: E402
 from sc2fpga.tactics import SquadAssigner, build_frame, plan_orders, plan_edit, split_points, SPLIT_LOOPS  # noqa: E402
 from sc2fpga.transport import open_transport, LinkError                             # noqa: E402
+from sc2fpga.inputs import InputWatch                                               # noqa: E402
 
 POLICY_NAME = {0: "CLOSEST", 1: "FOCUS"}
+RESULT_HOLD_S = 6.0       # real time: how long the result banner stays on screen before leaving
+LOOPS_PER_S = 22.4        # SC2 "faster" game speed
+
+
+def expectation(layout, sw1) -> str:
+    """The layout's `expect` text for the current SW1 position ("SW1 on: ... SW1 off: ...")."""
+    text = layout.expect
+    if "SW1 off:" not in text or sw1 is None:
+        return text
+    on, off = text.split("SW1 off:", 1)
+    return (on.replace("SW1 on:", "").strip() if sw1 else off.strip())
+
+
+def banner(lines) -> str:
+    w = max(len(l) for l in lines) + 4
+    return "\n".join(["=" * w] + [f"  {l}" for l in lines] + ["=" * w])
 
 
 def parse_args(argv=None):
@@ -49,6 +66,8 @@ def parse_args(argv=None):
                          "queried throughout, so the VGA already shows the live layout during the countdown "
                          "(with --scenario the countdown runs before the squads are placed)")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--result-hold", type=float, default=RESULT_HOLD_S,
+                    help="real time with --first-wave-only: seconds the result stays on screen before leaving")
     ap.add_argument("--log", default="host/logs/sc2_demo.jsonl")
     a = ap.parse_args(argv)
     if a.scenario:
@@ -93,6 +112,10 @@ def make_bot_class():
     from sc2.bot_ai import BotAI
     from sc2.ids.unit_typeid import UnitTypeId
     from sc2.position import Point2
+    from sc2.dicts.generic_redirect_abilities import GENERIC_REDIRECT_ABILITIES
+
+    def _generic(ability):
+        return GENERIC_REDIRECT_ABILITIES.get(ability, ability)
 
     class FpgaBot(BotAI):
         def __init__(self, link, log, cfg):
@@ -110,6 +133,28 @@ def make_bot_class():
             self.sc = dict(scenario=self.layout.name if self.layout else None, wave=None, wave_loops=None,
                            together_loop=None, survivors_together=None, survivors_end=None,
                            scenario_score=None, rally_offscreen=0, setup_warnings=[])
+            self.watch = InputWatch()
+            self.sw_seen: set[tuple] = set()     # (SW0, SW1, SW3, SW4) positions seen after setup
+            self.sw1 = None
+            self.last_reply = None
+            self.intro_shown = False
+            self.result_lines: list[str] | None = None
+            self.result_until = None
+
+        def do(self, action, *args, **kwargs):
+            """Every unit command the bot sends passes here; record it so player input can be told apart."""
+            t = action.target
+            target = t.tag if hasattr(t, "tag") else (t.x, t.y) if t is not None else None
+            self.watch.sent_command(self.state.game_loop, action.unit.tag, _generic(action.ability), target)
+            return super().do(action, *args, **kwargs)
+
+        def _check_input(self):
+            cmds = [(a.game_loop, _generic(a.exact_id), a.unit_tags,
+                     (a.target_world_space_pos.x, a.target_world_space_pos.y) if a.target_world_space_pos is not None
+                     else a.target_unit_tag) for a in self.state.actions_unit_commands]
+            for loop, name, n in self.watch.observe(self.state.game_loop, cmds):
+                print(f"loop {loop:5d}  PLAYER INPUT: {name} on {n} unit(s) was not sent by the bot; "
+                      f"this run is not a clean result", flush=True)
 
         async def on_start(self):
             self.client.game_step = self.cfg.step
@@ -121,10 +166,41 @@ def make_bot_class():
             so nothing leaks from the previous episode."""
             self.snap_id = (self.snap_id + 1) & 0xFF
             try:
-                self.link.query(Snapshot(self.snap_id, 0, [], [], squads=[]))
+                reply, _ = self.link.query(Snapshot(self.snap_id, 0, [], [], squads=[]))
+                if reply.is_v2:
+                    self.sw1 = reply.regroup_en
             except (LinkError, ValueError) as e:
                 print(f"sync frame failed: {e}")
                 self.link.flush()
+
+        def _intro(self):
+            """Scenario only: say what is about to happen, in the terminal once and on screen while counting down."""
+            lay = self.layout
+            exp = expectation(lay, self.sw1)
+            sw = "" if self.sw1 is None else f" (SW1 {'ON' if self.sw1 else 'OFF'})"
+            if not self.intro_shown:
+                self.intro_shown = True
+                if not self.cfg.quiet:
+                    print(banner([f"SCENARIO {lay.name}{sw}", *textwrap.wrap(lay.description, 76),
+                                  *textwrap.wrap(f"Expect: {exp}", 76)]), flush=True)
+            y = 0.16
+            self.client.debug_text_screen(f"Scenario: {lay.name}{sw}", (0.22, y), (255, 255, 0), 26)
+            y += 0.05
+            for line in textwrap.wrap(lay.description, 64):
+                self.client.debug_text_screen(line, (0.22, y), (255, 255, 255), 16); y += 0.03
+            y += 0.01
+            for line in textwrap.wrap(f"Expect: {exp}", 64):
+                self.client.debug_text_screen(line, (0.22, y), (120, 220, 255), 16); y += 0.03
+
+        def _caption(self):
+            """Scenario only: a one-line status at the top of the SC2 window while the scenario runs."""
+            r = self.last_reply
+            if r is None or not r.is_v2:
+                return
+            self.client.debug_text_screen(
+                f"{self.layout.name}   SW1 {'ON' if r.regroup_en else 'OFF'}   A: {state_label(r.state_a, r.last_a)}"
+                f"   B: {state_label(r.state_b, r.last_b)}   P_AB {r.p_ab} vs P_E {r.p_e}",
+                (0.22, 0.08), (255, 255, 255), 16)
 
         def _countdown(self) -> float:
             """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
@@ -138,7 +214,7 @@ def make_bot_class():
             left = self.go_at - time.perf_counter()
             if left > 0:
                 sec = int(left) + 1
-                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.40), (255, 255, 0), 32)
+                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.52), (255, 255, 0), 32)
                 if sec != self.last_tick:
                     self.last_tick = sec
                     print(f"--- FPGA takes control in {sec} ---", flush=True)
@@ -188,20 +264,50 @@ def make_bot_class():
                 return
             self._sync()
             self.ready, self.loop0, self.score0 = True, loop, self.state.score.score
-            self.kept_alive = len(kept)
+            self.kept_alive = self.n_start = len(kept)
             if not self.cfg.quiet:
                 print(f"loop {loop:5d}  scenario {self.layout.name} ready: side {self.plan.side:+d}, "
                       f"roaches at {self.plan.roach_c[0]:.1f},{self.plan.roach_c[1]:.1f}")
 
+        def _clean(self) -> dict:
+            """What could make this run unfit as evidence: player commands, KEY edits, switches flipped."""
+            return dict(player_input=len(self.watch.foreign), switch_changes=max(0, len(self.sw_seen) - 1),
+                        clean=not self.watch.foreign and not self.stats["edits"] and len(self.sw_seen) <= 1)
+
         def _wave_done(self, result: str):
-            if self.sc["wave"] is None:
-                self.sc.update(wave=result, wave_loops=self.state.game_loop - self.loop0,
-                               scenario_score=self.state.score.score - self.score0,
-                               survivors_end=self.kept_alive if result == "won" else 0)
+            if self.sc["wave"] is not None:
+                return
+            self.sc.update(wave=result, wave_loops=self.state.game_loop - self.loop0,
+                           scenario_score=self.state.score.score - self.score0,
+                           survivors_end=self.kept_alive if result == "won" else 0, **self._clean())
+            secs = self.sc["wave_loops"] / LOOPS_PER_S
+            sw = "" if self.sw1 is None else f"SW1 {'ON' if self.sw1 else 'OFF'}: "
+            head = (f"WAVE WON in {secs:.0f} s: {self.kept_alive} of {self.n_start} Marines survived" if result == "won"
+                    else f"WAVE LOST after {secs:.0f} s: no Marines left")
+            lines = [f"RESULT {self.layout.name}: {sw}{head}"]
+            c = self.sc
+            if not c["clean"]:
+                why = [f"{c['player_input']} player command(s)" if c["player_input"] else "",
+                       f"{self.stats['edits']} KEY unit edit(s)" if self.stats["edits"] else "",
+                       "switches changed during the run" if c["switch_changes"] else ""]
+                lines.append("NOT A CLEAN RUN: " + ", ".join(w for w in why if w))
+            self.result_lines = lines
+            self.result_until = time.perf_counter() + self.cfg.result_hold
+            if not self.cfg.quiet:
+                print(banner(lines), flush=True)
+
+        def _show_result(self):
+            won = self.sc["wave"] == "won"
+            self.client.debug_text_screen(self.result_lines[0].split(": ", 1)[1], (0.22, 0.30),
+                                          (80, 255, 80) if won else (255, 80, 80), 28)
+            for i, line in enumerate(self.result_lines[1:]):
+                self.client.debug_text_screen(line, (0.22, 0.36 + 0.04 * i), (255, 160, 0), 20)
 
         async def on_end(self, game_result):
             if self.layout is not None and self.ready and self.sc["wave"] is None:
                 self._wave_done("lost")
+            elif self.layout is not None and not self.ready and not self.cfg.quiet:
+                print(banner([f"RESULT {self.layout.name}: the game ended before the scenario was set up"]), flush=True)
 
         async def _apply_edit(self, reply, marines, enemies):
             """Apply KEY0/KEY1 unit edits reported by the board using SC2 debug commands."""
@@ -218,6 +324,16 @@ def make_bot_class():
 
         async def on_step(self, iteration: int):
             cfg = self.cfg
+            self._check_input()
+            if self.layout is not None:
+                if not self.ready and self.plan is None:
+                    if self.sw1 is None:
+                        self._sync()             # reads SW1 for the introduction
+                    self._intro()                # stays on screen through the countdown
+                elif self.result_lines and time.perf_counter() < self.result_until:
+                    self._show_result()
+                elif self.ready:
+                    self._caption()
             if not self.ready:
                 # Scenario: count down before the squads are placed. Once placed, Squad A stands within
                 # firing range and idle units fight on their own, so a countdown after setup is not a pause.
@@ -235,9 +351,11 @@ def make_bot_class():
                     self._wave_done("won")
                 else:
                     self.kept_alive = sum(1 for m in self.units if m.tag in self.plan.target)
-                if self.sc["wave"] is not None and cfg.first_wave_only:
-                    await self.client.leave()
-                    return
+            if self.sc["wave"] is not None and cfg.first_wave_only:
+                if cfg.realtime and time.perf_counter() < self.result_until:
+                    return               # keep the result on screen for a few seconds
+                await self.client.leave()
+                return
             marines = sorted(self.units, key=lambda u: u.tag)
             enemies = sorted(self.enemy_units, key=lambda u: u.tag)
             if not marines or not enemies:
@@ -276,6 +394,11 @@ def make_bot_class():
                 self.link.flush()
                 return
 
+            self.last_reply = reply
+            if reply.is_v2:
+                self.sw1 = reply.regroup_en
+            if self.layout is not None and self.sc["wave"] is None:
+                self.sw_seen.add((reply.policy, reply.regroup_en, reply.cautious, reply.reckless))
             st = self.stats
             st["decisions"] += 1; st["rtt"].append(rtt); st["cycles"] = max(st["cycles"], reply.cycles)
             st["policy"] = reply.policy
@@ -342,6 +465,7 @@ def main(argv=None):
                          orders=s["orders"], link_errors=s["errors"], truncated_steps=s["truncated"], unit_edits=s["edits"],
                          rtt_ms_median=round(1000 * rtt[len(rtt) // 2], 1), fpga_cycles_max=s["cycles"],
                          wall_s=round(time.time() - t0, 1), result=str(res))
+                r.update(player_input=len(bot.watch.foreign))
                 if args.scenario:
                     r.update(regroup=args.regroup if args.port == "model" else None, **bot.sc)
                 results.append(r)

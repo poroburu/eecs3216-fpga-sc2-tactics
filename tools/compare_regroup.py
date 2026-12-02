@@ -83,6 +83,11 @@ def main():
     with open(out, "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in rows)
     print(report(rows))
+    bad = [r for r in rows if r.get("clean") is False]
+    if bad:
+        print(f"\nWARNING: {len(bad)} run(s) were not clean (player commands in the SC2 window, KEY edits or "
+              f"switches flipped mid-run): " + ", ".join(f"{r['scenario']} seed {r['seed']} SW1={r['sw1']}" for r in bad)
+              + ". Rerun them before using these numbers.", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -50,6 +50,16 @@ tools/demo.sh watch         # real-time SC2 window, 3 s countdown
 tools/demo.sh scenario regroup_wins     # SW0 and SW1 up first
 ```
 
+The run introduces itself: during the 6 s countdown the SC2 window and the terminal show the layout
+and what to expect for the current `SW1` position. A status line stays at the top of the window
+(squad states, P_AB vs P_E). When the first wave is decided, a **WAVE WON / WAVE LOST** banner
+(survivors and time) stays up for 6 s and the game closes. A loss ends the game immediately, so it
+is shown in the terminal only.
+
+**Don't click in the SC2 window during a run.** Commands given there are detected (`PLAYER INPUT` in
+the terminal) and the result is marked **NOT A CLEAN RUN**; KEY edits and switch flips mid-run are
+flagged the same way. Selecting units or moving the camera is fine.
+
 - Squad A (3 Marines, squares) is too weak alone against 3 Roaches: 3² = 9 < 4·3² = 36. It turns
   **yellow (REGROUP)** and walks to squad B (diamonds); the magenta cross is its rally point.
 - Together, (3 + 5)² = 64 ≥ 36: both turn **green (ATTACK)** and engage.
