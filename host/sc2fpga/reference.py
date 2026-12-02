@@ -7,6 +7,7 @@ from .protocol import (
 
 K_MARINE = 1
 K_ROACH = 4
+ROACH_HP = 145        # full Roach health; P_E counts HP in Roach units (n_e * sumHP / 145)
 HYST_MARGIN = 8
 REGROUP_DIST2 = 6400  # (5.0 map units * 16)^2
 FALLBACK_STEP = 96    # 6.0 map units in Q.4: how far ahead of the squad each retreat point lies
@@ -28,6 +29,14 @@ def _centroid(coords: list[tuple[int, int]]) -> tuple[int, int]:
     cx = min(COORD_MAX, (sum(x for x, _ in coords) * r + 16384) >> 15)
     cy = min(COORD_MAX, (sum(y for _, y in coords) * r + 16384) >> 15)
     return (cx, cy)
+
+
+def enemy_strength(hps: list[int]) -> int:
+    """P_E = K_ROACH * n_e * sum(min(hp, 145)) / 145, division-free as in the RTL: firepower (Roach
+    count) times hit points (in full-Roach units). Equals K_ROACH * n_e**2 at full health."""
+    s = sum(min(h, ROACH_HP) for h in hps)
+    q = (s * 113 + 1024) >> 11            # round(8 * s / 145); exactly 8 * n_e at full HP
+    return (len(hps) * q + 1) >> 1        # K_ROACH = 4 = 8 / 2
 
 
 def threshold(p_e: int, cautious: int, reckless: int) -> int:
@@ -134,7 +143,7 @@ class LanchesterState:
         ne = len(s.enemies)
         p_self = [K_MARINE * n[0] ** 2, K_MARINE * n[1] ** 2]
         p_ab = K_MARINE * (n[0] + n[1]) ** 2
-        p_e = K_ROACH * ne ** 2
+        p_e = enemy_strength([e[2] for e in s.enemies])
         p_t = threshold(p_e, cautious, reckless)
 
         c = [_centroid(pos[0]), _centroid(pos[1])]

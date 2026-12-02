@@ -3,7 +3,11 @@
 //   P_A  = K_MARINE * n_a^2          (K_MARINE = 1)
 //   P_B  = K_MARINE * n_b^2
 //   P_AB = K_MARINE * (n_a + n_b)^2
-//   P_E  = K_ROACH  * n_e^2          (K_ROACH = 4, about Roach/Marine dps*hp)
+//   P_E  = K_ROACH  * n_e * (sum of min(hp,145)) / 145   (K_ROACH = 4, about Roach/Marine dps*hp)
+//          square-law strength = firepower (n_e) x hit points (sum of HP in Roach units); equal to
+//          K_ROACH * n_e^2 when every Roach is at full health. Division-free: q = round(8*sumHP/145)
+//          = (sumHP*113 + 1024) >> 11 (exact 8*n_e at full HP, since 145*113 = 8*2048 + 1),
+//          then P_E = (n_e * q + 1) >> 1.
 //   P_T  = engagement threshold: P_E (tuned), 2*P_E (SW3 cautious) or P_E/2 (SW4 reckless)
 //
 // Squad states (per squad A/B):
@@ -46,6 +50,7 @@ module lanchester_ctrl #(
   input  logic [4:0]     n_f, n_e,
   input  logic [CW-1:0]  f_x [MAX_UNITS], f_y [MAX_UNITS],
   input  logic [CW-1:0]  e_x [MAX_UNITS], e_y [MAX_UNITS],
+  input  logic [7:0]     e_hp [MAX_UNITS],
   input  logic [MAX_UNITS-1:0] f_squad, // 0 = Squad A, 1 = Squad B
 
   output logic [1:0]     state_a, state_b,
@@ -122,6 +127,8 @@ module lanchester_ctrl #(
   logic        r_en, r_caut, r_reck;
   logic [4:0]  na, nb, ne;
   logic [14:0] sax, say, sbx, sby, sex, sey;
+  logic [11:0] s_ehp;            // sum of min(hp, 145) over the Roaches, max 16*145 = 2320
+  logic [7:0]  ehp_q;            // round(8 * s_ehp / 145), max 128
   logic [30:0] m_ax, m_ay, m_bx, m_by, m_ex, m_ey;
   logic [CW-1:0] cxa, cya, cxb, cyb, cxe, cye;
   logic [11:0] pa_r, pb_r, pab_r, pe_r, pt_r;
@@ -199,7 +206,7 @@ module lanchester_ctrl #(
       ls <= L_IDLE; k <= 0; done <= 0;
       r_en <= 0; r_caut <= 0; r_reck <= 0;
       na <= 0; nb <= 0; ne <= 0;
-      sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0;
+      sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0; s_ehp <= 0; ehp_q <= 0;
       m_ax <= 0; m_ay <= 0; m_bx <= 0; m_by <= 0; m_ex <= 0; m_ey <= 0;
       cxa <= 0; cya <= 0; cxb <= 0; cyb <= 0; cxe <= 0; cye <= 0;
       pa_r <= 0; pb_r <= 0; pab_r <= 0; pe_r <= 0; pt_r <= 0; d2_ab <= 0; d2_ae <= 0; d2_be <= 0;
@@ -215,7 +222,7 @@ module lanchester_ctrl #(
             ls <= L_ACC; k <= 0;
             r_en <= regroup_en; r_caut <= cautious; r_reck <= reckless & ~cautious;
             na <= 0; nb <= 0; ne <= n_e;
-            sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0;
+            sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0; s_ehp <= 0;
           end
         L_ACC: begin
           if (k < n_f) begin
@@ -227,6 +234,7 @@ module lanchester_ctrl #(
           end
           if (k < n_e) begin
             sex <= sex + 15'(e_x[ki]); sey <= sey + 15'(e_y[ki]);
+            s_ehp <= s_ehp + ((e_hp[ki] > 8'd145) ? 12'd145 : 12'(e_hp[ki]));
           end
           k <= k + 5'd1;
           if (ki == 4'd15) ls <= L_MUL;
@@ -238,14 +246,14 @@ module lanchester_ctrl #(
           pa_r  <= 12'(sq_lut(na));
           pb_r  <= 12'(sq_lut(nb));
           pab_r <= 12'(sq_lut(na + nb));
-          pe_r  <= {1'b0, sq_lut(ne), 2'b00};     // K_ROACH = 4
+          ehp_q <= 8'((({7'b0, s_ehp} * 19'd113) + 19'd1024) >> 11);   // 8 * HP in Roach units
           ls <= L_CEN;
         end
         L_CEN: begin
           cxa <= round_clamp(m_ax); cya <= round_clamp(m_ay);
           cxb <= round_clamp(m_bx); cyb <= round_clamp(m_by);
           cxe <= round_clamp(m_ex); cye <= round_clamp(m_ey);
-          pt_r <= r_caut ? {pe_r[10:0], 1'b0} : r_reck ? {1'b0, pe_r[11:1]} : pe_r;
+          pe_r <= 12'(((13'(ne) * 13'(ehp_q)) + 13'd1) >> 1);       // K_ROACH * n_e * HP/145
           ls <= L_DIST;
         end
         L_DIST: begin
@@ -259,6 +267,7 @@ module lanchester_ctrl #(
           d2_ab <= D2W'(dx * dx) + D2W'(dy * dy);
           d2_ae <= D2W'(ax * ax) + D2W'(ay * ay);
           d2_be <= D2W'(bx * bx) + D2W'(by * by);
+          pt_r <= r_caut ? {pe_r[10:0], 1'b0} : r_reck ? {1'b0, pe_r[11:1]} : pe_r;
           ls <= L_FSM;
         end
         default: begin // L_FSM

@@ -172,9 +172,9 @@ def lanchester_directed() -> list:
     out = []
     for sw in (SW_TUNED, SW_TUNED | 1, SW_CAUTIOUS, SW_RECKLESS, 0b00000):
         q = V2Seq(f"lc{sw:02x}")
-        def two(na, ax, ay, nb, bx, by, ne, ex=900, ey=520):
+        def two(na, ax, ay, nb, bx, by, ne, ex=900, ey=520, hp=145):
             fr = _squad_at(na, ax, ay) + _squad_at(nb, bx, by)
-            return fr, [0] * na + [1] * nb, _roaches(ne, ex, ey)
+            return fr, [0] * na + [1] * nb, _roaches(ne, ex, ey, hp)
         q.frame("sync_no_enemies", sw, *two(5, 400, 520, 5, 400, 360, 0))
         q.frame("apart_regroup", sw, *two(5, 400, 520, 5, 400, 360, 4))
         q.frame("together_engage", sw, *two(5, 400, 450, 5, 400, 430, 4))
@@ -204,6 +204,12 @@ def lanchester_directed() -> list:
         q.raw("bad_checksum", sw, bytes(bad), 0x77, BAD_CHECKSUM)
         q.raw("bad_squad", sw, encode_request(Snapshot(0x78, REACH2, [(500, 500)], [(510, 500, 145)], squads=[2])), 0x78, BAD_RANGE)
         q.frame("after_errors", sw, *two(5, 400, 450, 5, 400, 430, 4))
+        # P_E from Roach health (K * n_e * sumHP/145): wounded Roaches count for less
+        q.frame("wounded_stay", sw, *two(3, 400, 450, 2, 400, 430, 3, hp=90))    # 25 vs 23: keep attacking
+        q.frame("healed_fallback", sw, *two(3, 400, 450, 2, 400, 430, 3))        # 25 vs 36: fall back
+        q.frame("wounded_reengage", sw, *two(3, 400, 450, 2, 400, 430, 3, hp=60))  # 25 vs 15 + 8
+        q.frame("hp_clamp", sw, *two(4, 400, 450, 3, 400, 430, 3, hp=255))     # HP over 145 counts as 145
+        q.frame("hp_zero", sw, *two(1, 400, 450, 1, 400, 430, 3, hp=0))        # P_E 0: attack
         out += q.out
     return out
 
@@ -292,6 +298,6 @@ def frame_fallback() -> list:
     q.frame("sync", sw, [], [], [])
     a = [(472 + 13 * (k % 2), 440 + 13 * (k // 2)) for k in range(3)]
     b = [(504 + 13 * (k % 2), 424 + 13 * (k // 2)) for k in range(3)]
-    roaches = [(600 + 16 * (k % 2), 488 + 16 * (k // 2), 145 - 30 * k) for k in range(4)]
+    roaches = [(600 + 16 * (k % 2), 488 + 16 * (k // 2), 145) for k in range(4)]   # full HP: P_E = 4*4^2
     q.frame("both_fallback", sw, a + b, [0] * 3 + [1] * 3, roaches)
     return q.out

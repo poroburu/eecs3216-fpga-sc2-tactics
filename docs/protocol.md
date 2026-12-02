@@ -127,7 +127,10 @@ Reply   : 5B | snap | status | flags | n | n x target | meta | rally_a(4) | rall
           range, the squad's own centroid (hold) once out of it; a follower gets its leader's
 ```
 
-Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², P_E = 4·M²:
+Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², and
+P_E = 4·M·ΣHP/145 with each Roach's HP capped at 145 (= 4·M² at full health). Division-free in
+hardware: q = (ΣHP·113 + 1024) >> 11 (exactly 8·M at full health, since 145·113 = 8·2048 + 1), then
+P_E = (M·q + 1) >> 1:
 
 - threshold P_T = P_E (tuned), 2·P_E (`SW3` cautious) or P_E/2 (`SW4` reckless);
 - `together` when both squads exist and their centroids are within 5 map units;

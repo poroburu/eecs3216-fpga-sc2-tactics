@@ -6,6 +6,7 @@ module tb_lanchester;
   logic [4:0] n_f = 0, n_e = 0;
   logic [CW-1:0] f_x [MAX_UNITS], f_y [MAX_UNITS], e_x [MAX_UNITS], e_y [MAX_UNITS];
   logic [MAX_UNITS-1:0] f_squad = '0;
+  logic [7:0] e_hp [MAX_UNITS];
 
   logic [1:0] state_a, state_b;
   logic [11:0] p_a, p_b, p_ab, p_e, p_t;
@@ -13,6 +14,7 @@ module tb_lanchester;
   logic [CW-1:0] rally_ax, rally_ay, rally_bx, rally_by;
   logic together, done;
   int ex = 900, ey = 400;   // Roach position used by step_eval
+  int hp = 145;             // Roach health used by step_eval
 
   always #10 clk = ~clk;
 
@@ -27,7 +29,7 @@ module tb_lanchester;
     n_f = 5'(na + nb);
     n_e = 5'(ne);
     f_squad = '0;
-    for (int k = 0; k < MAX_UNITS; k++) begin e_x[k] = CW'(ex); e_y[k] = CW'(ey); end
+    for (int k = 0; k < MAX_UNITS; k++) begin e_x[k] = CW'(ex); e_y[k] = CW'(ey); e_hp[k] = 8'(hp); end
     for (int k = 0; k < MAX_UNITS; k++) begin
       if (k < na) begin
         f_x[k] = CW'(ax); f_y[k] = CW'(ay); f_squad[k] = 1'b0;
@@ -120,6 +122,20 @@ module tb_lanchester;
     ex = 440; ey = 440;
     step_eval(3, 380, 540, 4, 380, 540, 4, 1);
     check("cornered_last_stand", state_a == 0 && state_b == 0 && last_a && last_b);
+
+    // 12) P_E from Roach health: K * n_e * sumHP/145 (4*n_e^2 at full health)
+    ex = 900; ey = 400;
+    step_eval(3, 464, 400, 2, 496, 400, 0, 1);            // sync: ATTACK, no last stand
+    hp = 90;
+    step_eval(3, 464, 400, 2, 496, 400, 3, 1);            // 3 Roaches at 90 HP: P_E 23 <= P_AB 25
+    check("wounded_stay_attack", state_a == 0 && state_b == 0 && p_e == 23 && p_ab == 25);
+    hp = 145;
+    step_eval(3, 464, 400, 2, 496, 400, 3, 1);            // full health again: P_E 36 > 25
+    check("healed_fallback", state_a == 2 && state_b == 2 && p_e == 36);
+    hp = 255;
+    step_eval(4, 464, 400, 3, 496, 400, 3, 1);            // HP over 145 counts as 145: 49 >= 36 + 8
+    check("hp_clamp_attack", state_a == 0 && state_b == 0 && p_e == 36);
+    hp = 145;
 
     $display("ALL LANCHESTER TESTS PASSED");
     $finish;

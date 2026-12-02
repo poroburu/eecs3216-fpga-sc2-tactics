@@ -5,8 +5,8 @@ assigned lab section, LAS 1004 (60 %). Report, video and code zip: Friday, Decem
 eClass (40 %). Tier A, so the mark is out of 100 %.
 
 Submitted build: December 2, 2026, with the VGA view fix and the new REGROUP / FALLBACK / last-stand
-rules. `sc2fpga.sof` SHA-256 `7ba59dc24d5f4dbd985422510d8a6db0d9146b715d2385911619bcf667fb54c2`.
-On the board: `hw_check` 2951/2951 and `badframe` PASS.
+rules. `sc2fpga.sof` SHA-256 `514b10fcdbfacf3746502346eaa43783610205775092f3dc66fb073784d6997c`.
+On the board: `hw_check` 2976/2976 and `badframe` PASS.
 
 ## Part 1: lab demonstration (60 %)
 
@@ -15,7 +15,7 @@ Each member's part and likely questions are in [walkthrough.md](walkthrough.md#7
 
 | Marked item | Demo step |
 |---|---|
-| Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2951/2951) |
+| Working features (35 %): SW0 CLOSEST/FOCUS | 2 (live game), 6 (`check` 2976/2976) |
 | Squads attack / regroup / fall back; VGA bars while paused | 3 (`regroup_demo`, `SW8`) |
 | Same-start fights, SW1 on vs off | 3: quote the 60-run board result; regrouping did not help |
 | Corrupted packet → LEDR1, HEX5:4 = 01, next packet OK | 4 (`tools/demo.sh badframe`, checked on the board Dec 1) |
@@ -69,14 +69,14 @@ If page space is tight, use panel (a) alone and keep the full key in the walkthr
 
 | Metric | Value |
 |---|---|
-| Logic elements | 20,546 / 49,760 (41 %) |
-| Combinational functions | 19,567 |
-| Dedicated logic registers | 5,874 |
+| Logic elements | 20,782 / 49,760 (42 %) |
+| Combinational functions | 19,791 |
+| Dedicated logic registers | 5,905 |
 | Memory bits | 280 / 1,677,312 (< 1 %) |
 | Embedded multiplier 9-bit elements | 96 / 288 (33 %) |
 | PLLs | 0 / 4 |
 | Pins | 121 / 360 |
-| Fmax constraint / setup slack | 50 MHz / +3.742 ns (slow 85 °C); hold +0.147 ns |
+| Fmax constraint / setup slack | 50 MHz / +3.076 ns (slow 85 °C); hold +0.101 ns |
 
 The course deducts marks if the synthesized design uses fewer resources than the report claims.
 If any RTL changes before submission, recompile with `tools/qbuild.sh quartus/sc2fpga sc2fpga` and

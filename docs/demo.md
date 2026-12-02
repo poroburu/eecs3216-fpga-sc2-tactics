@@ -12,7 +12,7 @@ Equipment: laptop with WSL, Quartus and SC2; DE10-Lite on the USB-Blaster; FT232
 ```bash
 tools/demo.sh preflight     # USB-Blaster + 10M50DA, COM5, SC2 installs, Python env, bitstream
 tools/demo.sh program       # volatile: reprogram after every power-cycle
-tools/demo.sh check         # expect "RESULT PASS 2951/2951" (~40 s); leave it on screen
+tools/demo.sh check         # expect "RESULT PASS 2976/2976" (~40 s); leave it on screen
 ```
 
 Then:
@@ -79,7 +79,7 @@ SC2 always prints them for debug commands (KEY edits too) and they fade on their
 the terminal) and the result is marked **NOT A CLEAN RUN**; KEY edits and switch flips mid-run are
 flagged the same way. Selecting units or moving the camera is fine.
 
-- Each squad is too weak alone against 3 Roaches: A 3² = 9 and B 5² = 25, both < 4·3² = 36. Both
+- Each squad is too weak alone against 3 Roaches: A 3² = 9 and B 5² = 25, both < 4·3² = 36 (3 Roaches at full health). Both
   turn **yellow (REGROUP)**. The smaller squad, A, walks across to B; the larger squad, B, holds
   still and waits. Both magenta crosses on the VGA sit on B's centre. That is the difference from
   FALLBACK (blue), where a squad walks away from the Roaches.
@@ -96,7 +96,7 @@ flagged the same way. Selecting units or moving the camera is fine.
 tools/demo.sh scenario state_tour
 ```
 
-Two 3-Marine squads against 4 Roaches (P_E = 4·4² = 64), both starting out of range.
+Two 3-Marine squads against 4 full-health Roaches (P_E = 4·4² = 64), both starting out of range.
 
 | You do | The board decides (VGA banner and colours) |
 |---|---|
@@ -113,11 +113,11 @@ it is a demonstration, not a measurement. While the squads are together they sha
 one coming from REGROUP waits for 72. One squad attacking alone needs the squads apart (`strong_a`).
 If the live last stand doesn't happen in time, move on and cite the simulated `cornered_last_stand`
 case; the corrupted-packet step matters more.
-- Say the honest result (from the measured layouts, December 2 rules, not this demo layout):
-  "Regrouping works, but it lost more fights than plain attacking: 2 of 10 waves vs 10 of 10, on
-  the board and in the model, run for run. Our enemy strength counts Roaches, not their health, so
-  a half-won fight looks hopeless; the squad falls back, gets chased into a corner and makes its
-  last stand there."
+- Say the honest result (from the measured layouts, not this demo layout): "Counting Roaches
+  only, regrouping lost more fights than plain attacking: 2 of 10 waves vs 10 of 10, because a
+  half-won fight looked hopeless and the squad retreated. We changed enemy strength to firepower
+  × health, 4·M·ΣHP/145, and it now wins 9 of 10, identical on the board and in the model. Plain
+  attack still wins 10 of 10 on that layout because the squads start close together."
 
 ## 4. Corrupted packet and recovery (Hafsa, 1 min)
 
@@ -128,7 +128,7 @@ tools/demo.sh badframe      # press Enter between the three steps
 ```
 
 1. Good frame: OK; the monitor shows the two-squad test picture (A attacking, B regrouping, bars
-   36 / 9 / 81 / 36).
+   36 / 9 / 81 / 26: the three Roaches are wounded (145, 105 and 65 HP), so P_E is 26, not 4·3² = 36).
 2. Same frame with one checksum bit flipped: reply BAD_CHECKSUM, **`LEDR1` lights, `HEX5:4` = 01**,
    and the picture doesn't change, because `frame_rx` commits nothing from a bad frame.
 3. Good frame again: OK, `HEX5:4` = 00, no reset needed. `LEDR1` stays on (sticky).
@@ -145,15 +145,15 @@ tools/demo.sh badframe      # press Enter between the three steps
 
 ## 6. Verification (Hafsa or Marlin, 30 s)
 
-Point at the `check` output from setup: 2,951 frames over the real UART, every reply byte equal to
+Point at the `check` output from setup: 2,976 frames over the real UART, every reply byte equal to
 the independent Python reference; the same vectors pass in simulation (Questa and Verilator)
 through the board's UART pin. Plus `tb_lanchester` (squad FSM alone) and `tb_vga_frame` (a full
 VGA frame captured to an image).
 
 ## 7. Quartus summary (Marlin, 30 s)
 
-On the Flow Summary: **20,546 LEs (41 %), 5,874 registers, 280 memory bits, 96 embedded
-multipliers, 0 PLLs**; TimeQuest: **+3.742 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
+On the Flow Summary: **20,782 LEs (42 %), 5,905 registers, 280 memory bits, 96 embedded
+multipliers, 0 PLLs**; TimeQuest: **+3.076 ns setup slack at 50 MHz**. The VGA renderer is 69 % of
 the logic because it tests all 16 Marines, 16 Roaches and 16 lines in parallel for every pixel.
 
 Changes from the proposal, if asked: the reset is KEY0+KEY1 held, because single presses

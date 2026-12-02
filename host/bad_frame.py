@@ -58,7 +58,7 @@ link = open_transport(a.port)
 try:
     good_ok = send("sync frame (no Roaches)", sync, OK)
     good_ok &= send("1. good frame", good, OK)
-    pause("VGA: squad A green (ATTACK), squad B yellow (REGROUP), bars 36 / 9 / 81 / 36. LEDR0 on.")
+    pause("VGA: squad A green (ATTACK), squad B yellow (REGROUP), bars 36 / 9 / 81 / 26 (wounded Roaches). LEDR0 on.")
     bad_ok = send("2. same frame, checksum bit flipped", bad, BAD_CHECKSUM)
     pause("LEDR1 lit, HEX5:4 = 01 (SW9 down). The picture did not change: nothing was committed.")
     rec_ok = send("3. good frame again, no reset", good, OK)

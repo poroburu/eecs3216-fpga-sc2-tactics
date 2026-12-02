@@ -169,8 +169,11 @@ FOCUS concentrates fire on the weakest Roach in range, so enemies die sooner and
 
 **Attack, regroup or fall back (`SW1`).** With N Marines in a squad and M Roaches:
 
-- strengths: P_A = N_A², P_B = N_B², P_AB = (N_A + N_B)², P_E = 4·M² (a Roach is worth about
-  two Marines, so k = 4; we checked this against 384 test fights, 92 % correct);
+- strengths: P_A = N_A², P_B = N_B², P_AB = (N_A + N_B)², and for the Roaches
+  P_E = 4·M·(ΣHP/145): Lanchester's fighting strength is firepower × hit points, so M Roaches
+  shooting, times their health in full-Roach units (145 HP each). At full health that is 4·M²
+  (a Roach is worth about two Marines, so k = 4; we checked this against 384 test fights, 92 %
+  correct). Wounded Roaches count for less, so a half-won fight no longer looks hopeless;
 - squads are **together** when both exist and their centres are within 5 map units;
 - **ATTACK** if the strength in use (P_AB if together, else the squad's own) ≥ the threshold
   (P_E, or 2·P_E cautious, or P_E/2 reckless). To go *back* to ATTACK it needs 8 more
@@ -213,11 +216,17 @@ Every decision, each squad's next state is chosen like this (`rtl/lanchester_ctr
 | Squads apart and the other squad exists | REGROUP (if both regroup: the smaller walks, the larger holds) |
 | Otherwise (together but still too weak, or alone) | FALLBACK (retreat while in range, hold safely when out); cornered while in range, or 56 in a row in range: last-stand ATTACK |
 
-Honest result (December 2 rules, board identical to the model run for run): regrouping worked
-mechanically (squads met up with survivors in every run), but on `regroup_wins` it won 2 of 10
-waves against 10 of 10 for plain attack. P_E counts Roaches, not their remaining health, so a
-half-won fight looks hopeless: the squad falls back, is chased into a corner without shooting, and
-makes its last stand there. We say this in the demo and the
+Honest result (board identical to the model run for run): regrouping worked mechanically
+(squads met up with survivors in every run). When P_E counted only Roaches, `regroup_wins` won
+2 of 10 waves against 10 of 10 for plain attack: a half-won fight looked hopeless, so the squad
+fell back, was chased into a corner without shooting and made its last stand there. With P_E from
+Roach health it wins 9 of 10. Plain attack still wins 10 of 10 there, because the squads start
+close enough to arrive together anyway (`docs/results.md`).
+
+**`SW0` and `SW1` are independent.** The board picks a target for every Marine on every frame
+(`SW0`: CLOSEST or FOCUS). `SW1` decides whether a squad uses it: in ATTACK (and last stand) the
+Marines attack their `SW0` target; in REGROUP or FALLBACK they walk to the rally point instead.
+`SW1` down means both squads are always in ATTACK, so `SW0` alone decides. We say this in the demo and the
 report; it's a measured finding, not a bug.
 
 ## 7. What each member presents
@@ -243,11 +252,11 @@ Agree on it as a team.
   short and we still finish one pair per clock.
 - **Q: Why is the Lanchester unit sequential instead of combinational?** The first combinational
   version failed timing by 33.7 ns at 50 MHz. Done over 21 clocks it passes; the whole design now
-  has +3.742 ns setup slack.
+  has +3.076 ns setup slack.
 - **Q: How do you get a centroid without a divider?** Sum the coordinates, then multiply by a
   lookup of round(32768 / n) and shift right 15 bits.
 - **Q: How did you test it?** `sim/tb_lanchester.sv` (9 directed checks of the FSM alone) and
-  the 1,735-case `lanchester` vector set through the whole board, compared byte for byte with the
+  the 1,760-case `lanchester` vector set through the whole board, compared byte for byte with the
   Python reference `host/sc2fpga/reference.py`.
 
 ### Vaughn: `vga_timing.sv`, `vga_render.sv`, `vga_text.sv`
@@ -290,7 +299,7 @@ Agree on it as a team.
 - **Q: How was it tested?** `sim/tb_sc2fpga.sv` sends every test frame bit by bit into the
   board's RX pin and checks every reply byte, including directed bad-checksum, bad-count,
   bad-range and timeout cases, each followed by a good frame. On the board,
-  `tools/demo.sh check` sends 2,951 frames over the real cable: all match.
+  `tools/demo.sh check` sends 2,976 frames over the real cable: all match.
 
 ### Vladislav: `sc2fpga_top.sv`, `key_ctrl.sv`
 
@@ -314,14 +323,14 @@ Agree on it as a team.
 
 | | |
 |---|---|
-| Logic elements | **20,546 / 49,760 (41 %)**, of which `vga_render` 13,987 |
-| Registers | 5,874 |
+| Logic elements | **20,782 / 49,760 (42 %)**, of which `vga_render` 14,025 |
+| Registers | 5,905 |
 | Embedded 9-bit multipliers | 96 / 288 (64 VGA lines, 28 Lanchester, 4 distances) |
 | Memory bits | 280 (two delay chains Quartus packed into M9K blocks; no data in RAM) |
 | PLLs | 0 |
-| Timing | 50 MHz, **+3.742 ns** setup slack, no failing paths |
+| Timing | 50 MHz, **+3.076 ns** setup slack, no failing paths |
 | Clocks per decision | nF·nE + 2 (e.g. 23 for 7 vs 3); max 258 = 5.16 µs |
-| Tests | 2,951 frames in simulation **and** on the board, every byte equal to the Python reference |
+| Tests | 2,976 frames in simulation **and** on the board, every byte equal to the Python reference |
 
 ## 9. If you don't know an answer
 
