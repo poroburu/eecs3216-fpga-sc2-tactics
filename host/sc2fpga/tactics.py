@@ -27,16 +27,19 @@ def _xy(u) -> tuple[float, float]:
 class SquadAssigner:
     """Keeps every Marine in Squad A (0) or B (1) across steps.
 
-    New Marines are reinforcements (topping up the smaller squad) when the host itself created them
-    with a KEY0 edit, or when fewer than ``NEW_SPAWN_MIN`` appear while a squad already exists.
+    New Marines are reinforcements when the host itself created them with a KEY0 edit (they join the
+    squad the edit was made for), or when fewer than ``NEW_SPAWN_MIN`` appear while a squad already
+    exists (they top up the smaller squad).
     Otherwise they are a fresh spawn and are split by Y: upper half to A, lower half to B.
     """
     def __init__(self):
         self.squad_of: dict[int, int] = {}
         self.pending_adds = 0          # Marines requested via debug_create_unit, not yet seen
+        self.pending_squad = None      # the squad they join (None: top up the smaller squad)
 
-    def expect_added(self, n: int):
+    def expect_added(self, n: int, squad: int | None = None):
         self.pending_adds += max(0, n)
+        self.pending_squad = squad
 
     def _top_up(self, units):
         for u in units:
@@ -51,7 +54,11 @@ class SquadAssigner:
         fresh = False
         if unassigned and self.squad_of and self.pending_adds:
             k = min(self.pending_adds, len(unassigned))
-            self._top_up(unassigned[:k])
+            if self.pending_squad is None:
+                self._top_up(unassigned[:k])
+            else:
+                for u in unassigned[:k]:
+                    self.squad_of[u.tag] = self.pending_squad
             self.pending_adds -= k
             unassigned = unassigned[k:]
         if unassigned and len(unassigned) < NEW_SPAWN_MIN and self.squad_of:
@@ -157,6 +164,7 @@ class Edit:
     n: int                                  # units actually added/removed (0 = nothing to do)
     anchor: tuple[float, float] | None = None
     kill_tags: tuple = ()
+    squad: int | None = None                # Marines added: the squad they join
 
     @property
     def label(self) -> str:
@@ -164,17 +172,25 @@ class Edit:
         return f"{'add' if self.add else 'remove'} {self.n} {unit}"
 
 
-def plan_edit(reply: Reply, marines, enemies, max_units: int = MAX_UNITS) -> Edit:
-    """KEY0/KEY1 edits reported by the board: add next to the group's centroid (never past
-    ``max_units``), or remove the healthiest units (never the last one, which would end the round)."""
+def plan_edit(reply: Reply, marines, enemies, max_units: int = MAX_UNITS, squads=None) -> Edit:
+    """KEY0/KEY1 edits reported by the board: add units (never past ``max_units``), or remove the
+    healthiest units (never the last one, which would end the round). Roaches are added at the
+    Roaches' centroid. Marines join the smaller squad (A on a tie) and are added at its centroid;
+    ``squads`` gives each Marine's squad (None: one group, added at the Marines' centroid)."""
     roach = reply.ev_unit == UNIT_ROACH
     group = list(enemies if roach else marines)
     if reply.ev_op == OP_ADD:
         n = max(0, min(reply.ev_cnt, max_units - len(group)))
         if n == 0 or not group:
             return Edit(roach, True, 0)
+        squad = None
+        if not roach and squads is not None:
+            sizes = [sum(1 for q in squads if q == i) for i in (0, 1)]
+            squad = 0 if sizes[0] <= sizes[1] else 1
+            members = [m for m, q in zip(marines, squads) if q == squad]
+            group = members or group          # an empty squad starts at the Marines' centroid
         anchor = (sum(u.position.x for u in group) / len(group), sum(u.position.y for u in group) / len(group))
-        return Edit(roach, True, n, anchor=anchor)
+        return Edit(roach, True, n, anchor=anchor, squad=squad)
     group.sort(key=lambda u: (-u.health, u.tag))
     n = max(0, min(reply.ev_cnt, len(group) - 1))
     return Edit(roach, False, n, kill_tags=tuple(u.tag for u in group[:n]))

@@ -13,7 +13,8 @@ V2 Reply   : 5B | snap | status | flags  | n | n x target | meta | rally_a(4) | 
   meta  = {ev_cnt[2:0], together, state_b[1:0], state_a[1:0]}
   ev_*  = KEY edits since the previous V2 OK reply: ev_unit 0 Marine / 1 Roach,
           ev_op 0 add / 1 remove, ev_cnt 0 = none, else 1..7 presses
-  rally = REGROUP: other squad's centroid; FALLBACK: retreat point
+  rally = REGROUP: other squad's centroid, or own when both regroup and this squad is larger
+          (it holds; equal sizes: B holds); FALLBACK: retreat point
 """
 from __future__ import annotations
 from dataclasses import dataclass, field

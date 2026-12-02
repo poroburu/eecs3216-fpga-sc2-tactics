@@ -86,7 +86,7 @@ module sc2fpga_top #(
    lanchester_ctrl u_lc (
                          .clk, .rst, .eval(req_ok & is_v2 & (ctrl == C_IDLE)), .regroup_en(sw_s[1]),
                          .cautious(sw_s[3]), .reckless(sw_s[4]),
-                         .n_f, .n_e, .f_x, .f_y, .e_x, .e_y, .f_squad,
+                         .n_f, .n_e, .f_x, .f_y, .e_x, .e_y, .e_hp, .f_squad,
                          .state_a(lc_sta), .state_b(lc_stb), .last_a(lc_la), .last_b(lc_lb),
                          .p_a(lc_pa), .p_b(lc_pb), .p_ab(lc_pab), .p_e(lc_pe), .p_t(lc_pt),
                          .rally_ax(lc_rax), .rally_ay(lc_ray), .rally_bx(lc_rbx), .rally_by(lc_rby),

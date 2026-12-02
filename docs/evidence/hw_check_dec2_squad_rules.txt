@@ -1,0 +1,9 @@
+directed: 34/34 pass
+sc2_trace: 182/182 pass
+random: 1000/1000 pass
+lanchester: 1735/1735 pass
+policy reported by board (SW0): 1 (FOCUS)
+Lanchester switches reported: SW1=1 SW3 cautious=0 SW4 reckless=0
+round trip ms: median 16.8, p95 30.9, max 35.0
+compute cycles: max 258 (5.16 us at 50 MHz)
+RESULT PASS 2951/2951

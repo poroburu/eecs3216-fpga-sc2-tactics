@@ -119,7 +119,7 @@ The A/B fight demonstrates **algorithm value**. Snapshot inspection demonstrates
 **hardware implementation value**. A CPU can implement these rules; victory
 alone does not establish that an FPGA is necessary.
 
-- Explain the [adapted feedback architecture](../architecture.md): measure →
+- Explain the [adapted feedback architecture](../../archive/planning/architecture.md): measure →
   communicate → decide → actuate → measure.
 - Replay one real snapshot unchanged under both physical switch settings. Label
   policy, snapshot ID, selected Marine, target HP and distance; lines show which
@@ -162,7 +162,7 @@ project. Do not require every scene to end in victory.
 ## Ownership and dates
 
 The lead completed implementation to date. See the
-[implementation plan](../implementation-plan.md) for concrete future delegation.
+[implementation plan](../../archive/planning/implementation-plan.md) for concrete future delegation.
 Names/IDs remain placeholders; retain an honest contribution log.
 
 Proposal due November 13, 23:59; extension gate November 20; freeze November 26;

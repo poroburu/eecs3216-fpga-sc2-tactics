@@ -1,0 +1,9 @@
+# Dec 1 2026, submitted build (VGA view fix, sof sha256 58c09cca...), tools/demo.sh badframe --no-wait, SW0+SW1 up
+sync frame (no Roaches): board replied OK  A=ATTACK B=ATTACK  P_A=0 P_B=0 P_AB=0 P_E=0  targets=[] 
+1. good frame: board replied OK  A=ATTACK B=REGROUP  P_A=36 P_B=9 P_AB=81 P_E=36  targets=[2, 2, 2, 1, 2, 2, 1, 2, 2] 
+   VGA: squad A green (ATTACK), squad B yellow (REGROUP), bars 36 / 9 / 81 / 36. LEDR0 on.
+2. same frame, checksum bit flipped: board replied BAD_CHECKSUM 
+   LEDR1 lit, HEX5:4 = 01 (SW9 down). The picture did not change: nothing was committed.
+3. good frame again, no reset: board replied OK  A=ATTACK B=REGROUP  P_A=36 P_B=9 P_AB=81 P_E=36  targets=[2, 2, 2, 1, 2, 2, 1, 2, 2] 
+   HEX5:4 back to 00. LEDR1 stays lit (sticky) until KEY0+KEY1 are held for 1 s.
+RESULT PASS

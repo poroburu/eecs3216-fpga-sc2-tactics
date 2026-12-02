@@ -14,9 +14,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MAP_MARINES, MAP_ROACHES = 9, 4
-# VGA tactical map (rtl/vga_render.sv): x = 23 + px/32, y = 35.5 - py/32 for rows 24..419, in map units
+# Planning window: the VGA view before December 1 (x = 23 + px/32, y = 35.5 - py/32). The VGA now shows
+# x 20.0-44.9, y 19.8-35.2, a superset; keeping the old window keeps the recorded layouts unchanged.
 VIEW_X = (23.0, 42.9375)
 VIEW_Y = (22.4375, 34.75)
+VGA_X, VGA_Y = (20.0, 44.9), (19.8, 35.2)        # window vga_render draws since Dec 1 (whole arena); used
+                                                  # for the start/fallback checks. VIEW_* (the old window)
+                                                  # still sets safe_dy, so recorded layouts keep their spots
 PATH_X, PATH_Y = (22.5, 42.5), (20.5, 34.5)      # pathable DefeatRoaches arena, with half a unit of margin
 FALLBACK_STEP = 6.0                               # reference.FALLBACK_STEP / 16
 GRID = 0.8                                        # spacing of the 3-row squad formation
@@ -26,6 +30,7 @@ GRID = 0.8                                        # spacing of the 3-row squad f
 class SquadSpec:
     n: int
     dx: float           # distance from the Roach centroid towards the Marine spawn side
+    dy: float | None = None   # optional y offset from the Roach centroid for this squad only (else the layout's dy)
 
 
 @dataclass(frozen=True)
@@ -37,12 +42,19 @@ class Layout:
     dy: float = 0.5     # |y offset| from the Roach centroid; the sign is chosen to keep FALLBACK on screen
     description: str = ""
     expect: str = ""
+    screen_on: str = ""     # plain-language expectation shown in the SC2 window, SW1 on / off
+    screen_off: str = ""
+    reinforce_loop: int | None = None   # scheduled reinforcement, identical with SW1 on and off: at this
+    reinforce_n: int = 0                # many game loops after the start, add reinforce_n Marines to the
+                                        # smaller squad (tie: A) at its centroid, as a KEY0 press would
 
     @staticmethod
     def load(path: str | Path) -> "Layout":
         d = json.loads(Path(path).read_text())
         lay = Layout(d["name"], int(d["roaches"]), SquadSpec(**d["squad_a"]), SquadSpec(**d["squad_b"]),
-                     float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""))
+                     float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""),
+                     d.get("screen", {}).get("on", ""), d.get("screen", {}).get("off", ""),
+                     d.get("reinforce", {}).get("loop"), int(d.get("reinforce", {}).get("n", 0)))
         lay.validate()
         return lay
 
@@ -51,18 +63,29 @@ class Layout:
             raise ValueError(f"{self.name}: roaches must be 1..{MAP_ROACHES} (map-spawned units only)")
         if self.squad_a.n < 1 or self.squad_b.n < 0 or self.squad_a.n + self.squad_b.n > MAP_MARINES:
             raise ValueError(f"{self.name}: need 1..{MAP_MARINES} Marines in total, squad A non-empty")
+        if self.reinforce_loop is not None and not (self.reinforce_loop > 0 and 1 <= self.reinforce_n <= 7):
+            raise ValueError(f"{self.name}: reinforce needs loop > 0 and n 1..7")
 
 
 def in_view(p) -> bool:
-    return VIEW_X[0] <= p[0] <= VIEW_X[1] and VIEW_Y[0] <= p[1] <= VIEW_Y[1]
+    """On the VGA map (the window vga_render draws since December 1)."""
+    return VGA_X[0] <= p[0] <= VGA_X[1] and VGA_Y[0] <= p[1] <= VGA_Y[1]
 
 
-def _away(c: float, e: float) -> float:
-    return c + FALLBACK_STEP if c > e else c - FALLBACK_STEP if c < e else c
+ARENA_X, ARENA_Y = (23.5, 41.5), (21.5, 33.5)    # reference.ARENA_* / 16: retreat points stay inside
+
+
+def _away(c: float, e: float, lo: float, hi: float) -> float:
+    if c > e:
+        return max(c, hi) if c + FALLBACK_STEP > hi else c + FALLBACK_STEP
+    if c < e:
+        return min(c, lo) if c - FALLBACK_STEP < lo else c - FALLBACK_STEP
+    return c
 
 
 def fallback_point(c, e):
-    return (_away(c[0], e[0]), _away(c[1], e[1]))
+    """First retreat point of a squad in Roach range (reference.retreat_point in map units)."""
+    return (_away(c[0], e[0], *ARENA_X), _away(c[1], e[1], *ARENA_Y))
 
 
 def formation(n: int, cx: float, cy: float, side: int) -> list[tuple[float, float]]:
@@ -124,7 +147,7 @@ def plan(layout: Layout, marines, roaches) -> Plan:
     for sq, spec in ((0, layout.squad_a), (1, layout.squad_b)):
         if spec.n == 0:
             continue
-        pts = formation(spec.n, rc[0] + side * spec.dx, rc[1] + dy, side)
+        pts = formation(spec.n, rc[0] + side * spec.dx, rc[1] + (dy if spec.dy is None else spec.dy), side)
         pos[sq] = pts
         for pt in pts:
             p.squad_of[marines[k].tag] = sq
@@ -134,8 +157,9 @@ def plan(layout: Layout, marines, roaches) -> Plan:
     for sq, pts in pos.items():
         p.checks[f"squad {'AB'[sq]} start"] = _centroid(pts)
     # Squad A falls back alone only if B is gone; B alone only if A was wiped out before they met.
-    p.checks["squad A FALLBACK"] = fallback_point(_centroid(pos[0]), rc)
-    if len(pos) == 2:
+    if len(pos) == 1:
+        p.checks["squad A FALLBACK"] = fallback_point(_centroid(pos[0]), rc)
+    else:
         both = pos[0] + pos[1]
         mid = _centroid(both)
         p.checks["regrouped FALLBACK"] = fallback_point(mid, rc)

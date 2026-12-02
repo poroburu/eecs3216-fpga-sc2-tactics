@@ -172,20 +172,27 @@ def lanchester_directed() -> list:
     out = []
     for sw in (SW_TUNED, SW_TUNED | 1, SW_CAUTIOUS, SW_RECKLESS, 0b00000):
         q = V2Seq(f"lc{sw:02x}")
-        def two(na, ax, ay, nb, bx, by, ne, ex=900, ey=520):
+        def two(na, ax, ay, nb, bx, by, ne, ex=900, ey=520, hp=145):
             fr = _squad_at(na, ax, ay) + _squad_at(nb, bx, by)
-            return fr, [0] * na + [1] * nb, _roaches(ne, ex, ey)
+            return fr, [0] * na + [1] * nb, _roaches(ne, ex, ey, hp)
         q.frame("sync_no_enemies", sw, *two(5, 400, 520, 5, 400, 360, 0))
         q.frame("apart_regroup", sw, *two(5, 400, 520, 5, 400, 360, 4))
         q.frame("together_engage", sw, *two(5, 400, 450, 5, 400, 430, 4))
         q.frame("depleted_fallback", sw, *two(3, 400, 450, 4, 400, 430, 4))
-        for k in range(FB_TIMEOUT + 2):            # retreat point stays latched, then a last stand
-            q.frame(f"fallback_{k}", sw, *two(3, 380 - k, 450, 4, 380 - k, 430, 4))
+        for k in range(FB_TIMEOUT + 2):            # out of Roach range: hold safely, never a last stand
+            q.frame(f"hold_safe_{k}", sw, *two(3, 400 - k % 3, 450, 4, 400 - k % 3, 430, 4))
+        for k in range(FB_TIMEOUT + 2):            # in range, not cornered: retreat, then the backstop last stand
+            q.frame(f"fallback_{k}", sw, *two(3, 380 - k % 3, 450, 4, 380 - k % 3, 430, 4, ex=460, ey=440))
         q.frame("last_stand_casualty", sw, *two(2, 360, 450, 4, 360, 430, 4))
         q.frame("reinforced_reeval", sw, *two(3, 360, 450, 4, 360, 430, 4))
         q.frame("strong_again", sw, *two(6, 380, 450, 6, 380, 430, 3))
         q.frame("new_wave", sw, *two(6, 380, 450, 6, 380, 430, 5))
         q.frame("squad_b_gone", sw, *two(3, 380, 450, 0, 0, 0, 4))
+        q.frame("sync_in_range", sw, *two(3, 500, 450, 4, 500, 430, 0))
+        q.frame("in_range_retreat", sw, *two(3, 500, 450, 4, 500, 430, 4, ex=600, ey=440))
+        q.frame("in_range_follow", sw, *two(3, 490, 450, 4, 490, 430, 4, ex=600, ey=440))
+        q.frame("out_of_range_hold", sw, *two(3, 440, 450, 4, 440, 430, 4, ex=600, ey=440))
+        q.frame("cornered_last_stand", sw, *two(3, 380, 540, 4, 380, 540, 4, ex=440, ey=440))
         q.frame("sync_edge_low", sw, *two(2, 3, 3, 2, 10, 2, 0))
         q.frame("edge_low", sw, *two(2, 3, 3, 2, 10, 2, 6, ex=200, ey=200))
         q.frame("sync_edge_high", sw, *two(2, 2040, 2040, 2, 2035, 2041, 0))
@@ -197,6 +204,12 @@ def lanchester_directed() -> list:
         q.raw("bad_checksum", sw, bytes(bad), 0x77, BAD_CHECKSUM)
         q.raw("bad_squad", sw, encode_request(Snapshot(0x78, REACH2, [(500, 500)], [(510, 500, 145)], squads=[2])), 0x78, BAD_RANGE)
         q.frame("after_errors", sw, *two(5, 400, 450, 5, 400, 430, 4))
+        # P_E from Roach health (K * n_e * sumHP/145): wounded Roaches count for less
+        q.frame("wounded_stay", sw, *two(3, 400, 450, 2, 400, 430, 3, hp=90))    # 25 vs 23: keep attacking
+        q.frame("healed_fallback", sw, *two(3, 400, 450, 2, 400, 430, 3))        # 25 vs 36: fall back
+        q.frame("wounded_reengage", sw, *two(3, 400, 450, 2, 400, 430, 3, hp=60))  # 25 vs 15 + 8
+        q.frame("hp_clamp", sw, *two(4, 400, 450, 3, 400, 430, 3, hp=255))     # HP over 145 counts as 145
+        q.frame("hp_zero", sw, *two(1, 400, 450, 1, 400, 430, 3, hp=0))        # P_E 0: attack
         out += q.out
     return out
 
@@ -257,4 +270,34 @@ def frame_v2() -> list:
     b = [(624 + 13 * (k // 3), 436 + 13 * (k % 3)) for k in range(3)]
     roaches = [(424, 420 + 16 * k, 145 - 40 * k) for k in range(3)]
     q.frame("strong_a", sw, a + b, [0] * 6 + [1] * 3, roaches)
+    return q.out
+
+
+def frame_corners() -> list:
+    """One V2 frame for tb_vga_frame (docs/img/vga_sim_corners.png): Marines at the four corners and
+    the top/bottom middle of the DefeatRoaches arena (x 22.5-42.5, y 20.5-34.5), Roaches on the top and
+    bottom edges. Every marker must be visible between the banner and the strength bars."""
+    q = V2Seq("frame_corners")
+    sw = SW_TUNED | 1                                     # FOCUS, SW1 on
+    q.frame("sync", sw, [], [], [])
+    f = lambda v: round(v * 16)
+    fr = [(f(22.5), f(20.5)), (f(22.5), f(34.5)), (f(42.5), f(20.5)), (f(42.5), f(34.5)),
+          (f(32.5), f(20.5)), (f(32.5), f(34.5))]
+    en = [(f(25), f(34.5), 145), (f(40), f(20.5), 100), (f(32.5), f(27.5), 60)]
+    q.frame("arena_edges", sw, fr, [0, 0, 1, 1, 0, 1], en)
+    return q.out
+
+
+def frame_fallback() -> list:
+    """One V2 frame for tb_vga_frame (docs/img/vga_sim_fallback.png): squads A and B (3 Marines each)
+    are together, P_AB = 36 < P_E = 64 (4 Roaches) and within Roach range, so both FALLBACK: blue
+    Marines and one cyan crosshair, B's retreat point (equal sizes: B leads, A follows), 6 map units
+    further from the Roach centroid in x and clamped to the arena edge in y."""
+    q = V2Seq("frame_fallback")
+    sw = SW_TUNED | 1                                     # FOCUS, SW1 on
+    q.frame("sync", sw, [], [], [])
+    a = [(472 + 13 * (k % 2), 440 + 13 * (k // 2)) for k in range(3)]
+    b = [(504 + 13 * (k % 2), 424 + 13 * (k // 2)) for k in range(3)]
+    roaches = [(600 + 16 * (k % 2), 488 + 16 * (k // 2), 145) for k in range(4)]   # full HP: P_E = 4*4^2
+    q.frame("both_fallback", sw, a + b, [0] * 3 + [1] * 3, roaches)
     return q.out

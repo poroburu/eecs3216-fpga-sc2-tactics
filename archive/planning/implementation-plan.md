@@ -83,8 +83,8 @@ and explicitly label the strength score advisory; do not silently drop the FSM.
 ## Course dates
 
 - Proposal: November 13, 2026, 23:59.
-- In-person demonstration: December 2, 2026, 16:00–18:50.
-- Final report and code: December 2, 2026, 23:59.
+- In-person demonstration: December 2 or 3, 2026, assigned lab section, LAS 1004.
+- Final report, video and code zip: December 4, 2026, 23:59 (eClass).
 
 Required scope: preserve the working FPGA/SC2 A/B target selector, verified custom
 hardware and VGA; integrate the proposed bounded guard/FSM subject to course

@@ -1,7 +1,6 @@
 # Host ↔ FPGA contract
 
 This contract is for `quartus/sc2fpga/sc2fpga.qpf` and `host/sc2fpga/`.
-It is incompatible with the earlier [UART diagnostic](diagnostic-protocol.md).
 Sections up to [Errors](#errors) describe V1 (targeting only). The two-squad Lanchester
 extension (PR #12) adds V2 frames, described in [V2: two squads](#v2-two-squads-lanchester).
 
@@ -22,10 +21,10 @@ UART at 115200 baud, 8-N-1, LSB first.
 | FPGA TX | `GPIO[1]` = PIN_W10 (header pin 2) | FT232R RXD |
 | Ground | header pin 12 (or 30) | GND |
 
-See [UART bring-up](uart-bringup.md) for wire colours, the full JP1 map and
+See [UART bring-up](../archive/uart-diagnostic/docs/uart-bringup.md) for wire colours, the full JP1 map and
 the 5 V/3.3 V pins to avoid.
 
-The pins were found on November 8, 2026 with `tools/pinfind`, a safe pin-discovery
+The pins were found on November 8, 2026 with `archive/bringup/pinfind`, a safe pin-discovery
 bitstream. The adapter is COM5 on Windows.
 
 The PC sends one request and waits for one reply. The board never transmits on its own.
@@ -105,7 +104,7 @@ Error rules:
   flushes its input before sending again.
 - A frame that completes while the FPGA is still computing, replying or paused (`SW8`) is
   dropped, and the sticky overrun LED (`LEDR2` since PR #12) lights. The host does this only
-  after a pause outlasts its `--timeout` ([runbook](demo-runbook.md#pausing-with-sw8)).
+  after a pause outlasts its `--timeout` ([details](../archive/planning/demo-runbook.md#pausing-with-sw8)).
 
 ## V2: two squads (Lanchester)
 
@@ -123,18 +122,30 @@ Reply   : 5B | snap | status | flags | n | n x target | meta | rally_a(4) | rall
   meta  = {ev_cnt[2:0], together, state_b[1:0], state_a[1:0]}   state: 0 ATTACK, 1 REGROUP, 2 FALLBACK
   ev_*  = KEY edits since the previous V2 OK reply: ev_unit 0 Marine / 1 Roach,
           ev_op 0 add / 1 remove, ev_cnt 0 = none, else 1..7 presses (one kind at a time)
-  rally = REGROUP: the other squad's centroid; FALLBACK: the latched retreat point
+  rally = REGROUP: the other squad's centroid (if both regroup, the larger squad gets its own
+          centroid and holds; equal sizes: B holds); FALLBACK: the retreat point while in Roach
+          range, the squad's own centroid (hold) once out of it; a follower gets its leader's
 ```
 
-Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², P_E = 4·M²:
+Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², and
+P_E = 4·M·ΣHP/145 with each Roach's HP capped at 145 (= 4·M² at full health). Division-free in
+hardware: q = (ΣHP·113 + 1024) >> 11 (exactly 8·M at full health, since 145·113 = 8·2048 + 1), then
+P_E = (M·q + 1) >> 1:
 
 - threshold P_T = P_E (tuned), 2·P_E (`SW3` cautious) or P_E/2 (`SW4` reckless);
 - `together` when both squads exist and their centroids are within 5 map units;
 - ATTACK if the strength in use (P_AB when together, else the squad's own P) is at least
   P_T, plus 8 when the squad is not already attacking (hysteresis);
-- otherwise REGROUP if apart and the other squad exists, else FALLBACK to a point 6 map
-  units further from the enemy centroid in x and y, latched when FALLBACK starts;
-- after 28 consecutive FALLBACK decisions: ATTACK with `last` set (last stand), kept until
-  a new wave (more Roaches than the previous frame) or reinforcements for that squad;
+- otherwise REGROUP if apart and the other squad exists (if both regroup, the smaller walks to
+  the larger, which holds), else FALLBACK;
+- FALLBACK gets the squad out of Roach range. While its centroid is within 8 map units of the
+  Roach centroid, the retreat point is 6 map units further away in x and y (recomputed every
+  decision), clamped to the arena (x 23.5–41.5, y 21.5–33.5); out of range, the squad holds. If
+  both squads fall back, the smaller follows the larger one's retreat (equal sizes: B leads);
+- holding out of range is safe: the squad waits there, however long, for reinforcements;
+- last stand (ATTACK with `last` set) when the squad is still in range and the clamped retreat
+  point is within 1 map unit of it on both axes (cornered, nowhere further to go), or after 56
+  decisions in a row retreating in range as a backstop. It is kept until a new wave (more
+  Roaches than the previous frame) or reinforcements for that squad;
 - `SW1` down, no Roaches, or an empty squad: ATTACK. A frame with no Roaches also clears
   the FSM, which is why the host sends one at the start of every two-squad episode.

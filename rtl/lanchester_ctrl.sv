@@ -3,16 +3,29 @@
 //   P_A  = K_MARINE * n_a^2          (K_MARINE = 1)
 //   P_B  = K_MARINE * n_b^2
 //   P_AB = K_MARINE * (n_a + n_b)^2
-//   P_E  = K_ROACH  * n_e^2          (K_ROACH = 4, about Roach/Marine dps*hp)
+//   P_E  = K_ROACH  * n_e * (sum of min(hp,145)) / 145   (K_ROACH = 4, about Roach/Marine dps*hp)
+//          square-law strength = firepower (n_e) x hit points (sum of HP in Roach units); equal to
+//          K_ROACH * n_e^2 when every Roach is at full health. Division-free: q = round(8*sumHP/145)
+//          = (sumHP*113 + 1024) >> 11 (exact 8*n_e at full HP, since 145*113 = 8*2048 + 1),
+//          then P_E = (n_e * q + 1) >> 1.
 //   P_T  = engagement threshold: P_E (tuned), 2*P_E (SW3 cautious) or P_E/2 (SW4 reckless)
 //
 // Squad states (per squad A/B):
 //   2'd0 = ATTACK   : fight using target_select output
-//   2'd1 = REGROUP  : too weak alone, other squad alive and apart: move to its centroid
-//   2'd2 = FALLBACK : too weak even combined (or alone): retreat FALLBACK_STEP away from the
-//                     enemy centroid (point latched on entry). After FB_TIMEOUT decisions in
-//                     FALLBACK the squad commits to a last-stand ATTACK, which is released by a
-//                     new wave (more enemies) or reinforcements (more friendlies in that squad).
+//   2'd1 = REGROUP  : too weak alone, other squad alive and apart: join it. If both squads
+//                     regroup, the smaller one walks to the larger one's centroid and the larger
+//                     one holds at its own (equal sizes: A walks, B holds); otherwise the
+//                     regrouping squad walks to the other squad's centroid.
+//   2'd2 = FALLBACK : too weak even combined (or alone): get out of Roach range. While the squad
+//                     centroid is within DANGER_D2 of the enemy centroid, the retreat point is
+//                     FALLBACK_STEP further away on each axis, clamped to the arena; once out of
+//                     range the squad holds at its own centroid. If it is still in range and the
+//                     clamped retreat point is within CORNER of it on both axes (nowhere further
+//                     to go), it commits to a last-stand ATTACK; FB_TIMEOUT decisions in a row
+//                     retreating in range are a backstop. Holding out of range is safe: it
+//                     resets the count, so the squad waits there for reinforcements. If both squads fall back, the smaller follows the larger
+//                     one's retreat (equal sizes: B leads) and the leader's checks apply to both. A last stand is released by a new wave (more enemies) or
+//                     reinforcements (more friendlies in that squad).
 //
 // Sequential datapath (meets 50 MHz): eval -> 16 accumulate cycles -> multiply -> centroid ->
 // distance -> FSM, `done` pulses 21 cycles after `eval`. Inputs must stay stable meanwhile
@@ -22,7 +35,11 @@ module lanchester_ctrl #(
   parameter int HYST_MARGIN   = 8,      // margin to re-enter ATTACK from REGROUP/FALLBACK
   parameter int REGROUP_DIST2 = 6400,   // (5.0 map units * 16)^2 in Q.4 units^2
   parameter int FALLBACK_STEP = 96,     // 6.0 map units in Q.4
-  parameter int FB_TIMEOUT    = 28      // decisions (8 game loops each, ~10 s) before a last stand
+  parameter int DANGER_D2     = 16384,  // (8.0 map units * 16)^2: closer to the Roach centroid = in range
+  parameter int ARENA_XLO = 376, ARENA_XHI = 664,   // DefeatRoaches arena, 1 unit inside its edges
+  parameter int ARENA_YLO = 344, ARENA_YHI = 536,   // (x 23.5..41.5, y 21.5..33.5 map units)
+  parameter int CORNER        = 16,     // retreat point within 1 map unit on both axes = cornered
+  parameter int FB_TIMEOUT    = 56      // backstop: decisions in range (8 game loops each, ~20 s) before a last stand
 ) (
   input  logic           clk,
   input  logic           rst,
@@ -33,12 +50,13 @@ module lanchester_ctrl #(
   input  logic [4:0]     n_f, n_e,
   input  logic [CW-1:0]  f_x [MAX_UNITS], f_y [MAX_UNITS],
   input  logic [CW-1:0]  e_x [MAX_UNITS], e_y [MAX_UNITS],
+  input  logic [7:0]     e_hp [MAX_UNITS],
   input  logic [MAX_UNITS-1:0] f_squad, // 0 = Squad A, 1 = Squad B
 
   output logic [1:0]     state_a, state_b,
   output logic           last_a, last_b,     // squad is in a committed last-stand ATTACK
   output logic [11:0]    p_a, p_b, p_ab, p_e, p_t,
-  output logic [CW-1:0]  rally_ax, rally_ay, // REGROUP: other squad's centroid; FALLBACK: retreat point
+  output logic [CW-1:0]  rally_ax, rally_ay, // REGROUP: other squad's centroid, or own (holding); FALLBACK: retreat point
   output logic [CW-1:0]  rally_bx, rally_by,
   output logic           together,
   output logic           done                // 1-cycle pulse when outputs are updated
@@ -68,13 +86,23 @@ module lanchester_ctrl #(
     round_clamp = (r[30:15] > 16'd2047) ? 11'd2047 : r[25:15];
   endfunction
 
-  // Retreat one FALLBACK_STEP along each axis away from the enemy centroid, clamped to the map.
-  function automatic logic [CW-1:0] away(input logic [CW-1:0] self_c, input logic [CW-1:0] enemy_c);
+  // One FALLBACK_STEP further from the enemy centroid on this axis, but not past the arena edge;
+  // a squad already beyond the edge stays where it is (never closer to the enemy).
+  function automatic logic [CW-1:0] away(input logic [CW-1:0] self_c, input logic [CW-1:0] enemy_c,
+                                         input logic [CW-1:0] lo, input logic [CW-1:0] hi);
     logic signed [12:0] v;
-    if (self_c > enemy_c)      v = $signed({2'b0, self_c}) + 13'(FALLBACK_STEP);
-    else if (self_c < enemy_c) v = $signed({2'b0, self_c}) - 13'(FALLBACK_STEP);
-    else                       v = $signed({2'b0, self_c});
-    away = (v < 0) ? '0 : (v > 13'sd2047) ? 11'd2047 : v[CW-1:0];
+    if (self_c > enemy_c) begin
+      v = $signed({2'b0, self_c}) + 13'(FALLBACK_STEP);
+      away = (v > $signed({2'b0, hi})) ? ((self_c > hi) ? self_c : hi) : v[CW-1:0];
+    end else if (self_c < enemy_c) begin
+      v = $signed({2'b0, self_c}) - 13'(FALLBACK_STEP);
+      away = (v < $signed({2'b0, lo})) ? ((self_c < lo) ? self_c : lo) : v[CW-1:0];
+    end else
+      away = self_c;
+  endfunction
+
+  function automatic logic near(input logic [CW-1:0] a, input logic [CW-1:0] b);
+    near = ((a > b) ? (a - b) : (b - a)) < CW'(CORNER);
   endfunction
 
   function automatic logic [1:0] rule(
@@ -99,15 +127,28 @@ module lanchester_ctrl #(
   logic        r_en, r_caut, r_reck;
   logic [4:0]  na, nb, ne;
   logic [14:0] sax, say, sbx, sby, sex, sey;
+  logic [11:0] s_ehp;            // sum of min(hp, 145) over the Roaches, max 16*145 = 2320
+  logic [7:0]  ehp_q;            // round(8 * s_ehp / 145), max 128
   logic [30:0] m_ax, m_ay, m_bx, m_by, m_ex, m_ey;
   logic [CW-1:0] cxa, cya, cxb, cyb, cxe, cye;
   logic [11:0] pa_r, pb_r, pab_r, pe_r, pt_r;
-  logic [D2W-1:0] d2_ab;
+  logic [D2W-1:0] d2_ab, d2_ae, d2_be;
 
   // per-squad persistent state
   logic [5:0]  fb_cnt_a, fb_cnt_b;
   logic [4:0]  prev_na, prev_nb, prev_ne;
-  logic [CW-1:0] fbx_a, fby_a, fbx_b, fby_b;
+
+  // FALLBACK geometry (combinational, used in L_FSM)
+  logic [CW-1:0] rpxa, rpya, rpxb, rpyb;
+  logic          dang_a, dang_b, corner_a, corner_b;
+  assign rpxa = away(cxa, cxe, CW'(ARENA_XLO), CW'(ARENA_XHI));
+  assign rpya = away(cya, cye, CW'(ARENA_YLO), CW'(ARENA_YHI));
+  assign rpxb = away(cxb, cxe, CW'(ARENA_XLO), CW'(ARENA_XHI));
+  assign rpyb = away(cyb, cye, CW'(ARENA_YLO), CW'(ARENA_YHI));
+  assign dang_a = d2_ae < D2W'(DANGER_D2);
+  assign dang_b = d2_be < D2W'(DANGER_D2);
+  assign corner_a = near(rpxa, cxa) && near(rpya, cya);
+  assign corner_b = near(rpxb, cxb) && near(rpyb, cyb);
 
   logic [3:0] ki;
   assign ki = k[3:0];
@@ -118,31 +159,45 @@ module lanchester_ctrl #(
   logic [5:0] nc_a, nc_b;
   logic       tog_c;
   assign tog_c = (na != 0) && (nb != 0) && (d2_ab <= D2W'(REGROUP_DIST2));
+  // both regrouping: the larger squad holds, the smaller walks to it (tie: B holds)
+  logic       hold_a, hold_b;
+  assign hold_a = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && (na > nb);
+  assign hold_b = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && (nb >= na);
+
+  // Both falling back: the smaller squad follows the larger one's retreat (tie: B leads), so they
+  // stay together; the leader's position decides retreat, hold and last stand for both.
+  logic [1:0] bs_a, bs_b;        // state from the rule, before the FALLBACK checks
+  logic       bl_a, bl_b;        // committed last stand carried over
+  logic       fol_a, fol_b;      // this squad follows the other one's FALLBACK
 
   always_comb begin
     logic new_wave;
     new_wave = (ne > prev_ne);
+    bl_a = 1'b0;
+    if (!r_en || ne == 0 || na == 0) bs_a = SQ_ATTACK;
+    else if (last_a && !new_wave && !(na > prev_na)) begin bs_a = SQ_ATTACK; bl_a = 1'b1; end
+    else bs_a = rule(state_a, nb, tog_c, pa_r, pab_r, pt_r);
+    bl_b = 1'b0;
+    if (!r_en || ne == 0 || nb == 0) bs_b = SQ_ATTACK;
+    else if (last_b && !new_wave && !(nb > prev_nb)) begin bs_b = SQ_ATTACK; bl_b = 1'b1; end
+    else bs_b = rule(state_b, na, tog_c, pb_r, pab_r, pt_r);
+    fol_a = (bs_a == SQ_FALLBACK) && (bs_b == SQ_FALLBACK) && (nb >= na);
+    fol_b = (bs_a == SQ_FALLBACK) && (bs_b == SQ_FALLBACK) && (na > nb);
     // Squad A
-    nc_a = 6'd0; nl_a = 1'b0;
-    if (!r_en || ne == 0 || na == 0) ns_a = SQ_ATTACK;
-    else if (last_a && !new_wave && !(na > prev_na)) begin ns_a = SQ_ATTACK; nl_a = 1'b1; end
-    else begin
-      ns_a = rule(state_a, nb, tog_c, pa_r, pab_r, pt_r);
-      if (ns_a == SQ_FALLBACK) begin
-        if (fb_cnt_a >= 6'(FB_TIMEOUT - 1)) begin ns_a = SQ_ATTACK; nl_a = 1'b1; end
-        else nc_a = fb_cnt_a + 6'd1;
-      end
+    ns_a = bs_a; nl_a = bl_a; nc_a = 6'd0;
+    if (bs_a == SQ_FALLBACK) begin
+      if (fol_a ? (dang_b && (corner_b || fb_cnt_a >= 6'(FB_TIMEOUT - 1)))
+                : (dang_a && (corner_a || fb_cnt_a >= 6'(FB_TIMEOUT - 1)))) begin
+        ns_a = SQ_ATTACK; nl_a = 1'b1;
+      end else nc_a = (fol_a ? dang_b : dang_a) ? fb_cnt_a + 6'd1 : 6'd0;
     end
     // Squad B
-    nc_b = 6'd0; nl_b = 1'b0;
-    if (!r_en || ne == 0 || nb == 0) ns_b = SQ_ATTACK;
-    else if (last_b && !new_wave && !(nb > prev_nb)) begin ns_b = SQ_ATTACK; nl_b = 1'b1; end
-    else begin
-      ns_b = rule(state_b, na, tog_c, pb_r, pab_r, pt_r);
-      if (ns_b == SQ_FALLBACK) begin
-        if (fb_cnt_b >= 6'(FB_TIMEOUT - 1)) begin ns_b = SQ_ATTACK; nl_b = 1'b1; end
-        else nc_b = fb_cnt_b + 6'd1;
-      end
+    ns_b = bs_b; nl_b = bl_b; nc_b = 6'd0;
+    if (bs_b == SQ_FALLBACK) begin
+      if (fol_b ? (dang_a && (corner_a || fb_cnt_b >= 6'(FB_TIMEOUT - 1)))
+                : (dang_b && (corner_b || fb_cnt_b >= 6'(FB_TIMEOUT - 1)))) begin
+        ns_b = SQ_ATTACK; nl_b = 1'b1;
+      end else nc_b = (fol_b ? dang_a : dang_b) ? fb_cnt_b + 6'd1 : 6'd0;
     end
   end
 
@@ -151,13 +206,12 @@ module lanchester_ctrl #(
       ls <= L_IDLE; k <= 0; done <= 0;
       r_en <= 0; r_caut <= 0; r_reck <= 0;
       na <= 0; nb <= 0; ne <= 0;
-      sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0;
+      sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0; s_ehp <= 0; ehp_q <= 0;
       m_ax <= 0; m_ay <= 0; m_bx <= 0; m_by <= 0; m_ex <= 0; m_ey <= 0;
       cxa <= 0; cya <= 0; cxb <= 0; cyb <= 0; cxe <= 0; cye <= 0;
-      pa_r <= 0; pb_r <= 0; pab_r <= 0; pe_r <= 0; pt_r <= 0; d2_ab <= 0;
+      pa_r <= 0; pb_r <= 0; pab_r <= 0; pe_r <= 0; pt_r <= 0; d2_ab <= 0; d2_ae <= 0; d2_be <= 0;
       state_a <= SQ_ATTACK; state_b <= SQ_ATTACK; last_a <= 0; last_b <= 0;
       fb_cnt_a <= 0; fb_cnt_b <= 0; prev_na <= 0; prev_nb <= 0; prev_ne <= 0;
-      fbx_a <= 0; fby_a <= 0; fbx_b <= 0; fby_b <= 0;
       p_a <= 0; p_b <= 0; p_ab <= 0; p_e <= 0; p_t <= 0;
       rally_ax <= 0; rally_ay <= 0; rally_bx <= 0; rally_by <= 0; together <= 0;
     end else begin
@@ -168,7 +222,7 @@ module lanchester_ctrl #(
             ls <= L_ACC; k <= 0;
             r_en <= regroup_en; r_caut <= cautious; r_reck <= reckless & ~cautious;
             na <= 0; nb <= 0; ne <= n_e;
-            sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0;
+            sax <= 0; say <= 0; sbx <= 0; sby <= 0; sex <= 0; sey <= 0; s_ehp <= 0;
           end
         L_ACC: begin
           if (k < n_f) begin
@@ -180,6 +234,7 @@ module lanchester_ctrl #(
           end
           if (k < n_e) begin
             sex <= sex + 15'(e_x[ki]); sey <= sey + 15'(e_y[ki]);
+            s_ehp <= s_ehp + ((e_hp[ki] > 8'd145) ? 12'd145 : 12'(e_hp[ki]));
           end
           k <= k + 5'd1;
           if (ki == 4'd15) ls <= L_MUL;
@@ -191,21 +246,28 @@ module lanchester_ctrl #(
           pa_r  <= 12'(sq_lut(na));
           pb_r  <= 12'(sq_lut(nb));
           pab_r <= 12'(sq_lut(na + nb));
-          pe_r  <= {1'b0, sq_lut(ne), 2'b00};     // K_ROACH = 4
+          ehp_q <= 8'((({7'b0, s_ehp} * 19'd113) + 19'd1024) >> 11);   // 8 * HP in Roach units
           ls <= L_CEN;
         end
         L_CEN: begin
           cxa <= round_clamp(m_ax); cya <= round_clamp(m_ay);
           cxb <= round_clamp(m_bx); cyb <= round_clamp(m_by);
           cxe <= round_clamp(m_ex); cye <= round_clamp(m_ey);
-          pt_r <= r_caut ? {pe_r[10:0], 1'b0} : r_reck ? {1'b0, pe_r[11:1]} : pe_r;
+          pe_r <= 12'(((13'(ne) * 13'(ehp_q)) + 13'd1) >> 1);       // K_ROACH * n_e * HP/145
           ls <= L_DIST;
         end
         L_DIST: begin
-          logic signed [11:0] dx, dy;
+          logic signed [11:0] dx, dy, ax, ay, bx, by;
           dx = $signed({1'b0, cxa}) - $signed({1'b0, cxb});
           dy = $signed({1'b0, cya}) - $signed({1'b0, cyb});
+          ax = $signed({1'b0, cxa}) - $signed({1'b0, cxe});
+          ay = $signed({1'b0, cya}) - $signed({1'b0, cye});
+          bx = $signed({1'b0, cxb}) - $signed({1'b0, cxe});
+          by = $signed({1'b0, cyb}) - $signed({1'b0, cye});
           d2_ab <= D2W'(dx * dx) + D2W'(dy * dy);
+          d2_ae <= D2W'(ax * ax) + D2W'(ay * ay);
+          d2_be <= D2W'(bx * bx) + D2W'(by * by);
+          pt_r <= r_caut ? {pe_r[10:0], 1'b0} : r_reck ? {1'b0, pe_r[11:1]} : pe_r;
           ls <= L_FSM;
         end
         default: begin // L_FSM
@@ -213,22 +275,20 @@ module lanchester_ctrl #(
           last_a <= nl_a; last_b <= nl_b;
           fb_cnt_a <= nc_a; fb_cnt_b <= nc_b;
           prev_na <= na; prev_nb <= nb; prev_ne <= ne;
-          // latch retreat points on entry to FALLBACK
-          if (ns_a == SQ_FALLBACK && state_a != SQ_FALLBACK) begin fbx_a <= away(cxa, cxe); fby_a <= away(cya, cye); end
-          if (ns_b == SQ_FALLBACK && state_b != SQ_FALLBACK) begin fbx_b <= away(cxb, cxe); fby_b <= away(cyb, cye); end
+          // FALLBACK: retreat point while in Roach range, own centroid (hold) once out of it
           if (ns_a == SQ_FALLBACK) begin
-            rally_ax <= (state_a != SQ_FALLBACK) ? away(cxa, cxe) : fbx_a;
-            rally_ay <= (state_a != SQ_FALLBACK) ? away(cya, cye) : fby_a;
+            rally_ax <= fol_a ? (dang_b ? rpxb : cxb) : (dang_a ? rpxa : cxa);
+            rally_ay <= fol_a ? (dang_b ? rpyb : cyb) : (dang_a ? rpya : cya);
           end else begin
-            rally_ax <= (nb != 0) ? cxb : cxa;
-            rally_ay <= (nb != 0) ? cyb : cya;
+            rally_ax <= (nb != 0 && !hold_a) ? cxb : cxa;
+            rally_ay <= (nb != 0 && !hold_a) ? cyb : cya;
           end
           if (ns_b == SQ_FALLBACK) begin
-            rally_bx <= (state_b != SQ_FALLBACK) ? away(cxb, cxe) : fbx_b;
-            rally_by <= (state_b != SQ_FALLBACK) ? away(cyb, cye) : fby_b;
+            rally_bx <= fol_b ? (dang_a ? rpxa : cxa) : (dang_b ? rpxb : cxb);
+            rally_by <= fol_b ? (dang_a ? rpya : cya) : (dang_b ? rpyb : cyb);
           end else begin
-            rally_bx <= (na != 0) ? cxa : cxb;
-            rally_by <= (na != 0) ? cya : cyb;
+            rally_bx <= (na != 0 && !hold_b) ? cxa : cxb;
+            rally_by <= (na != 0 && !hold_b) ? cya : cyb;
           end
           p_a <= pa_r; p_b <= pb_r; p_ab <= pab_r; p_e <= pe_r; p_t <= pt_r;
           together <= tog_c;
