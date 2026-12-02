@@ -50,8 +50,10 @@ tools/demo.sh watch         # real-time SC2 window, 3 s countdown
 tools/demo.sh scenario regroup_wins     # SW0 and SW1 up first
 ```
 
-During the 6 s countdown the SC2 window shows what to expect for the current `SW1` position; the
-terminal also prints the scenario description and the board's switch settings. The text clears at
+Scenarios run in **slow motion (half speed)** so the regroup is easy to follow; `SPEED=0.25` slows it
+further, `SPEED=1` is normal speed. The board still decides every 8 game loops. During the 6 s
+countdown the SC2 window says in plain words what to watch for at the current `SW1` position; the
+terminal also prints the scenario numbers and the board's switch settings. The text clears at
 GO; from then on the VGA monitor is the display. The `CHEAT ... KillUnitByTag` chat lines come
 from removing the map's surplus units at the start of the countdown; SC2 always prints them for
 debug commands (KEY edits too) and they fade on their own. When the first wave is decided the game closes and the terminal prints a

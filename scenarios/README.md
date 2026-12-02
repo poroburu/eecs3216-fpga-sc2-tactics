@@ -13,6 +13,12 @@ host/.venv/bin/python host/sc2_demo.py --port model --scenario scenarios/regroup
 tools/demo.sh scenario regroup_wins 1
 ```
 
+`screen.on` / `screen.off` in each file is the plain-language text shown in the SC2 window during
+the countdown (SW1 up / down); `expect` keeps the numbers for the terminal. `tools/demo.sh scenario`
+runs at half speed (`--speed 0.5`: one game loop per step, a board decision every 8 loops as
+usual). Pacing shifts decision timing by a few loops, so survivor counts can differ slightly from
+the step-mode runs in the tables; the recorded comparisons use step mode.
+
 Each run prints the layout and its expected behaviour first, and ends with a `RESULT` banner
 (wave won or lost, survivors, time). The per-run summary (`EPISODE {...}`, also the last line of the
 log) has `player_input` (unit commands given in the SC2 window, not by the bot), `switch_changes`

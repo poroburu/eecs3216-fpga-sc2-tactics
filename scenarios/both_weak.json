@@ -2,6 +2,10 @@
   "name": "both_weak",
   "description": "Two 3-Marine squads (P 9 each, combined 36) against 4 Roaches (P_E 64).",
   "expect": "SW1 on: the squads regroup, are still too weak together, fall back 6 units, then make a last stand after 28 decisions. SW1 off: both attack at once.",
+  "screen": {
+    "on": "The two squads are too weak to win, even together. Watch them join up, then back away from the Roaches (blue on the VGA). After a while they stop retreating, turn and fight a last stand.",
+    "off": "Squad tactics are off (SW1 down): every Marine simply attacks its target straight away, with no regrouping or retreat."
+  },
   "roaches": 4,
   "squad_a": {
     "n": 3,

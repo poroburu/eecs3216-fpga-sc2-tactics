@@ -38,12 +38,15 @@ class Layout:
     dy: float = 0.5     # |y offset| from the Roach centroid; the sign is chosen to keep FALLBACK on screen
     description: str = ""
     expect: str = ""
+    screen_on: str = ""     # plain-language expectation shown in the SC2 window, SW1 on / off
+    screen_off: str = ""
 
     @staticmethod
     def load(path: str | Path) -> "Layout":
         d = json.loads(Path(path).read_text())
         lay = Layout(d["name"], int(d["roaches"]), SquadSpec(**d["squad_a"]), SquadSpec(**d["squad_b"]),
-                     float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""))
+                     float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""),
+                     d.get("screen", {}).get("on", ""), d.get("screen", {}).get("off", ""))
         lay.validate()
         return lay
 
