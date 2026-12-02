@@ -125,6 +125,7 @@ def make_bot_class():
             self.stats = dict(decisions=0, orders=0, errors=0, policy=None, rtt=[], cycles=0, truncated=0, edits=0)
             self.layout = scen.Layout.load(cfg.scenario) if cfg.scenario else None
             self.plan = None
+            self.setup_t0 = None         # game loop when the squads were sent to their places
             self.ready = self.layout is None
             self.go_at, self.last_tick = None, 0
             self.sc = dict(scenario=self.layout.name if self.layout else None, wave=None, wave_loops=None,
@@ -180,16 +181,9 @@ def make_bot_class():
                 if not self.cfg.quiet:
                     print(banner([f"SCENARIO {lay.name}", *([f"Board: {self.params}"] if self.params else []),
                                   *textwrap.wrap(lay.description, 76), *textwrap.wrap(f"Expect: {exp}", 76)]), flush=True)
-            y = 0.16
-            self.client.debug_text_screen(f"Scenario: {lay.name}", (0.22, y), (255, 255, 0), 26)
-            y += 0.05
-            if self.params:
-                self.client.debug_text_screen(self.params, (0.22, y), (255, 255, 0), 16); y += 0.04
-            for line in textwrap.wrap(lay.description, 64):
-                self.client.debug_text_screen(line, (0.22, y), (255, 255, 255), 16); y += 0.03
-            y += 0.01
-            for line in textwrap.wrap(f"Expect: {exp}", 64):
-                self.client.debug_text_screen(line, (0.22, y), (120, 220, 255), 16); y += 0.03
+            y = 0.16                     # on screen: only what to expect, so the audience knows what to watch
+            for line in textwrap.wrap(exp, 56):
+                self.client.debug_text_screen(line, (0.22, y), (255, 255, 255), 22); y += 0.04
 
         def _countdown(self) -> float:
             """Real time only: seconds left before the FPGA takes control (shown in SC2 and the terminal)."""
@@ -203,7 +197,7 @@ def make_bot_class():
             left = self.go_at - time.perf_counter()
             if left > 0:
                 sec = int(left) + 1
-                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.52), (255, 255, 0), 32)
+                self.client.debug_text_screen(f"FPGA takes control in {sec}", (0.36, 0.36), (255, 255, 0), 32)
                 if sec != self.last_tick:
                     self.last_tick = sec
                     print(f"--- FPGA takes control in {sec} ---", flush=True)
@@ -227,16 +221,21 @@ def make_bot_class():
             except (LinkError, ValueError):
                 self.link.flush()
 
+        async def _trim(self):
+            """Scenario, first step: plan the layout and remove the surplus units straight away, so SC2's
+            CHEAT chat messages for the debug kills appear (and fade) during the countdown, not the fight."""
+            self.plan = p = scen.plan(self.layout, self.units, self.enemy_units)
+            self.sc["setup_warnings"] = p.problems()
+            for w in self.sc["setup_warnings"]:
+                print(f"scenario {self.layout.name}: WARNING {w}")
+            if p.kill:
+                await self.client.debug_kill_unit(p.kill)
+
         async def _setup(self):
-            """Scenario setup: trim the map's units to the layout, walk the squads into place, sync."""
+            """Scenario setup after the countdown: walk the squads into place, then sync."""
             loop = self.state.game_loop
-            if self.plan is None:
-                self.plan = p = scen.plan(self.layout, self.units, self.enemy_units)
-                self.sc["setup_warnings"] = p.problems()
-                for w in self.sc["setup_warnings"]:
-                    print(f"scenario {self.layout.name}: WARNING {w}")
-                if p.kill:
-                    await self.client.debug_kill_unit(p.kill)
+            if self.setup_t0 is None:
+                p = self.plan
                 for m in self.units:
                     if m.tag in p.target:
                         m.move(Point2(p.target[m.tag]))
@@ -305,15 +304,15 @@ def make_bot_class():
         async def on_step(self, iteration: int):
             cfg = self.cfg
             self._check_input()
-            if self.layout is not None:
-                if not self.ready and self.plan is None:
-                    if self.sw1 is None:
-                        self._sync()             # reads SW1 for the introduction
-                    self._intro()                # stays on screen through the countdown
+            if self.layout is not None and not self.ready and self.setup_t0 is None:
+                if self.plan is None:
+                    self._sync()                 # reads SW1 for the introduction
+                    await self._trim()
+                self._intro()                    # stays on screen through the countdown
             if not self.ready:
                 # Scenario: count down before the squads are placed. Once placed, Squad A stands within
                 # firing range and idle units fight on their own, so a countdown after setup is not a pause.
-                if self.layout is not None and self.plan is None and self._countdown() > 0:
+                if self.layout is not None and self.setup_t0 is None and self._countdown() > 0:
                     return
                 await self._setup()
                 return
