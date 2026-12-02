@@ -1,14 +1,29 @@
 {
   "name": "safe_hold",
   "description": "Two squads of 3 Marines (P 9 each, together 36) against 4 Roaches (P_E 64), both starting out of Roach range. 3 more Marines arrive 240 game loops (about 11 s) after the start, with SW1 on and off alike.",
-  "expect": "SW1 on: A walks to B; together still too weak (36 < 64): FALLBACK, out of range already, so they hold safely. At loop 240, +3 Marines join the smaller squad: 9 Marines, P_AB 81 >= 64 + 8, both attack. SW1 off: all 6 attack at once (36 vs 64) and are expected to be wiped out before the reinforcement arrives.",
+  "expect": "SW1 on: the squads start together (4.5 units apart); too weak (36 < 64) and out of range: HOLD. At loop 240, +3 Marines join the smaller squad: 9 Marines, P_AB 81 >= 64 + 8, both attack. SW1 off: all 6 attack at once (36 vs 64) and are expected to be wiped out before the reinforcement arrives.",
   "screen": {
-    "on": "Even together, the two squads are too weak for four Roaches. Watch them gather (yellow), then hold safely out of range (blue) and wait. Reinforcements arrive after about ten seconds; only then are they strong enough to attack (green).",
+    "on": "The two squads start together but are too weak for four Roaches, and out of their reach: they HOLD position safely (teal) and wait. Reinforcements arrive after about ten seconds; only then are they strong enough to attack (green).",
     "off": "Squad tactics are off (SW1 down): every Marine attacks straight away, although the squads are too weak for four Roaches. Reinforcements arrive after about ten seconds, if anyone is left to join."
   },
   "roaches": 4,
-  "squad_a": {"n": 3, "dx": 8.5},
-  "squad_b": {"n": 3, "dx": 13.0},
+  "squad_a": {
+    "n": 3,
+    "dx": 8.5
+  },
+  "squad_b": {
+    "n": 3,
+    "dx": 13.0
+  },
   "dy": 0.5,
-  "reinforce": {"loop": 240, "n": 3}
+  "reinforce": {
+    "loop": 240,
+    "n": 3
+  },
+  "keys": {
+    "description": "Two squads of 3 Marines (P 9 each, together 36) against 4 Roaches (P_E 64), both starting out of Roach range. No timed reinforcement: the presenter adds Marines with KEY0 (SW2 down).",
+    "expect": "SW1 on: the squads start together (4.5 units apart); too weak (36 < 64) and out of range: HOLD, waiting indefinitely. KEY0 x3 (SW2 down): each Marine joins the smaller squad, P_AB 49, 64, then 81 >= 64 + 8: both attack. SW1 off: all 6 attack at once (36 vs 64) and are expected to be wiped out; KEY0 Marines join a fight already lost.",
+    "on": "The two squads start together but are too weak for four Roaches, and out of their reach: they HOLD position safely (teal) and wait. Press KEY0 three times to send reinforcements: only then are they strong enough to attack (green).",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away, although the squads are too weak for four Roaches. Reinforcements (KEY0) only help if anyone is left to join."
+  }
 }

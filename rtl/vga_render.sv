@@ -5,9 +5,10 @@
 //                   red RECKLESS .5x), KEY unit (green MARINE, red ROACH), and in V2 "A:<state>" and
 //                   "B:<state>" on the squad's state colour.
 //   rows 24..419  : 2D tactical map. In V2 mode Marines are coloured by squad state
-//                   (green=ATTACK, yellow=REGROUP, blue=FALLBACK, orange=last-stand ATTACK);
+//                   (green=ATTACK, yellow=REGROUP, blue=FALLBACK, teal=HOLD, orange=last-stand ATTACK);
 //                   Squad A Marines are 7x7 squares, Squad B Marines are diamonds with a white centre.
-//                   Magenta crosshairs mark REGROUP rally points, cyan crosshairs FALLBACK retreat points.
+//                   Magenta crosshairs mark REGROUP rally points, cyan crosshairs FALLBACK retreat
+//                   points and HOLD positions.
 //   rows 420..479 : Lanchester strength bars, labelled P_A / P_B / P_AB / P_E with the value in decimal
 //                   on the right. 2 px per strength unit; a bar above 255 is drawn full with a white
 //                   4 px end cap. The vertical line is the engagement threshold P_T (P_E, 2*P_E or
@@ -42,6 +43,7 @@ module vga_render (
       SQ_ATTACK:  st_col = 12'h2F4; // green
       SQ_REGROUP: st_col = 12'hFF0; // yellow
       SQ_FALLBACK: st_col = 12'h38F; // blue
+      SQ_HOLD:    st_col = 12'h0CB; // teal
       default:    st_col = 12'h888;
     endcase
   endfunction
@@ -177,7 +179,8 @@ module vga_render (
       xa = (drax >= -5 && drax <= 5 && dray == 0) || (dray >= -5 && dray <= 5 && drax == 0);
       xb = (drbx >= -5 && drbx <= 5 && drby == 0) || (drby >= -5 && drby <= 5 && drbx == 0);
       a_rally   <= v2_mode && ((state_a == SQ_REGROUP  && xa) || (state_b == SQ_REGROUP  && xb));
-      a_retreat <= v2_mode && ((state_a == SQ_FALLBACK && xa) || (state_b == SQ_FALLBACK && xb));
+      a_retreat <= v2_mode && (((state_a == SQ_FALLBACK || state_a == SQ_HOLD) && xa) ||
+                               ((state_b == SQ_FALLBACK || state_b == SQ_HOLD) && xb));
     end
     a_vis <= visible; a_hs <= hsync_n_in; a_vs <= vsync_n_in;
     a_grid    <= gx || gy;

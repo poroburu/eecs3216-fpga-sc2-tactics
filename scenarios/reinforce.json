@@ -1,0 +1,21 @@
+{
+  "name": "reinforce",
+  "description": "Demo layout (not in the recorded comparison): Squad A (5 Marines, P_A 25) stands below-right of 2 Roaches (P_E 16); Squad B (3, P_B 9) waits in the far upper corner, about 14 units away. The presenter adds a Roach with KEY0 (SW2 up).",
+  "expect": "SW1 on: A is strong enough alone (25 >= 16) and attacks; B is too weak alone but safe, and A is winning without it: B HOLDs in reserve. KEY0 (SW2 up) adds a third Roach: P_E 36, A is too weak alone, both REGROUP: A (in Roach range) falls back to B, which holds. Within 5 units P_AB 64 >= 36 + 8: both attack. SW1 off: both squads attack at once.",
+  "screen": {
+    "on": "Squad A is strong enough for two Roaches and attacks (green). Squad B is not needed, so it waits safely in reserve (teal). Press KEY0 (SW2 up) to add a Roach: A is now too weak alone and falls back to B (yellow); together they are strong enough and attack.",
+    "off": "Squad tactics are off (SW1 down): every Marine attacks straight away, both squads, with no reserve and no regrouping."
+  },
+  "roaches": 2,
+  "squad_a": {
+    "n": 5,
+    "dx": 7.0,
+    "dy": -3.5
+  },
+  "squad_b": {
+    "n": 3,
+    "dx": 15.5,
+    "dy": 7.2
+  },
+  "dy": 0.5
+}

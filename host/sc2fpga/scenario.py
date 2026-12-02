@@ -10,7 +10,7 @@ to whichever side the map spawned the Marines on for that seed.
 """
 from __future__ import annotations
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 MAP_MARINES, MAP_ROACHES = 9, 4
@@ -47,6 +47,7 @@ class Layout:
     reinforce_loop: int | None = None   # scheduled reinforcement, identical with SW1 on and off: at this
     reinforce_n: int = 0                # many game loops after the start, add reinforce_n Marines to the
                                         # smaller squad (tie: A) at its centroid, as a KEY0 press would
+    keys: dict = field(default_factory=dict)   # live-demo texts when KEY0 replaces the timer: description, expect, on, off
 
     @staticmethod
     def load(path: str | Path) -> "Layout":
@@ -54,9 +55,20 @@ class Layout:
         lay = Layout(d["name"], int(d["roaches"]), SquadSpec(**d["squad_a"]), SquadSpec(**d["squad_b"]),
                      float(d.get("dy", 0.5)), d.get("description", ""), d.get("expect", ""),
                      d.get("screen", {}).get("on", ""), d.get("screen", {}).get("off", ""),
-                     d.get("reinforce", {}).get("loop"), int(d.get("reinforce", {}).get("n", 0)))
+                     d.get("reinforce", {}).get("loop"), int(d.get("reinforce", {}).get("n", 0)),
+                     dict(d.get("keys", {})))
         lay.validate()
         return lay
+
+    def manual_reinforce(self) -> "Layout":
+        """The same layout without the scheduled reinforcement: the presenter adds Marines with KEY0.
+        Uses the layout's `keys` texts, if any, so the screen does not promise a timed arrival."""
+        if self.reinforce_loop is None:
+            return self
+        k = self.keys
+        return replace(self, reinforce_loop=None, reinforce_n=0, description=k.get("description", self.description),
+                       expect=k.get("expect", self.expect),
+                       screen_on=k.get("on", self.screen_on), screen_off=k.get("off", self.screen_off))
 
     def validate(self):
         if not 1 <= self.roaches <= MAP_ROACHES:

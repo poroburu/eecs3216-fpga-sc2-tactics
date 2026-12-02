@@ -2,7 +2,7 @@
 """Live demo of error handling and the VGA test picture, without SC2.
 
 1. Sends the two-squad frame from docs/img/vga_sim_v2.png: the board replies OK and the
-   monitor shows squad A attacking, squad B regrouping, and the strength bars.
+   monitor shows squad A attacking, squad B holding in reserve, and the strength bars.
 2. Sends the same frame with one bit of its checksum flipped: the board must reply
    BAD_CHECKSUM, LEDR1 lights, HEX5:4 show 01 (SW9 down), and the picture is unchanged.
 3. Sends the good frame again: OK, with no reset in between.

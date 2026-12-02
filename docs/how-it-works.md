@@ -120,10 +120,10 @@ and the unit `KEY0`/`KEY1` add or remove (`SW2`).
 
 A V2 (`--two-squads`) frame. Squad A (squares) has 6 Marines, P_A = 36, against 3 wounded
 Roaches (145, 105 and 65 HP), P_E = 4·3·315/145 ≈ 26. That is enough on its own, so A attacks (green), and its target lines are drawn.
-Squad B (diamonds, white centre) has 3 Marines, P_B = 9, and is 7 units away. B regroups
-(yellow) on A's centroid, which the magenta crosshair marks (every element is explained in the
-[VGA legend](walkthrough.md#reading-the-vga-screen)). The banner fields `A:ATTACK` and
-`B:REGROUP` repeat the squad states in their colours.
+Squad B (diamonds, white centre) has 3 Marines, P_B = 9, and is 7 units away, out of Roach range.
+A is winning on its own, so B is not needed: it holds in reserve (teal HOLD) at its own centre
+(every element is explained in the [VGA legend](walkthrough.md#reading-the-vga-screen)). The
+banner fields `A:ATTACK` and `B:HOLD` repeat the squad states in their colours.
 
 The strength bars are labelled P_A, P_B, P_AB and P_E, with the value in decimal on the right.
 They use 2 px per unit. The white line is the engagement threshold P_T. A bar above 255 is drawn
@@ -215,7 +215,7 @@ trick, so a mistake in either one shows up as a mismatch.
 | Directed: ties, empty, exact range boundary, max coordinates, 16×16, every error code, recovery | Verilator, through the UART pins | 34 | all pass |
 | Real SC2 snapshots × both policies | Verilator | 182 | all pass |
 | Random frames: clustered positions, HP ties, random reach | Verilator | 1,000 | all pass |
-| Two-squad Lanchester sequences, all switch modes | Verilator and Questa | 1,760 | all pass |
+| Two-squad Lanchester sequences, all switch modes | Verilator and Questa | 1,780 | all pass |
 | The same 2,976 frames over the real USB-UART to the board | `host/hw_check.py` | 2,976 | all pass (both `SW0` settings; Dec 2 with `SW0`, `SW1` up) |
 | Live games, board vs software, seeds 1–10 | `sc2_demo.py` | 10 games | every game identical (score, length, orders) |
 | Testbench catches a deliberately corrupted expected byte | mutation check | 1 | detected |

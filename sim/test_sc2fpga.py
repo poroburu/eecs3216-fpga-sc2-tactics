@@ -10,7 +10,7 @@ from pathlib import Path
 from host.sc2fpga.protocol import (
     Snapshot, Reply, encode_request, decode_request, encode_reply, decode_reply, reply_length, checksum,
     REQ_SYNC, REQ_SYNC_V2, MAX_UNITS, COORD_MAX, NO_TARGET, CLOSEST, FOCUS,
-    OK, BAD_CHECKSUM, BAD_COUNT, TIMEOUT, BAD_RANGE, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK,
+    OK, BAD_CHECKSUM, BAD_COUNT, TIMEOUT, BAD_RANGE, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK, SQ_HOLD,
 )
 from host.sc2fpga.reference import (
     select_targets, expected_cycles, expected_reply, reply_for_bytes, threshold, LanchesterState,
@@ -43,7 +43,7 @@ def rand_v2_reply(rng, status=OK):
         snap=rng.randint(0, 255), status=status, policy=rng.randint(0, 1),
         targets=[rng.choice([NO_TARGET, rng.randint(0, 15)]) for _ in range(n)], cycles=u(),
         is_v2=True, regroup_en=rng.randint(0, 1), cautious=rng.randint(0, 1), reckless=rng.randint(0, 1),
-        state_a=rng.randint(0, 2), state_b=rng.randint(0, 2), together=bool(rng.randint(0, 1)),
+        state_a=rng.randint(0, 3), state_b=rng.randint(0, 3), together=bool(rng.randint(0, 1)),
         rally_a=(u(), u()), rally_b=(u(), u()), p_a=u(), p_b=u(), p_ab=u(), p_e=u(),
         last_a=bool(rng.randint(0, 1)), last_b=bool(rng.randint(0, 1)),
         ev_unit=rng.randint(0, 1), ev_op=rng.randint(0, 1), ev_cnt=rng.randint(0, 7),
@@ -172,6 +172,7 @@ class LanchesterTests(unittest.TestCase):
 
     def step(self, snap, regroup_en=1, cautious=0, reckless=0):
         from host.sc2fpga.reference import _centroid
+        self.lc_centroid_a = _centroid([f for f, q in zip(snap.friends, snap.squads) if q == 0])
         self.lc_centroid_b = _centroid([f for f, q in zip(snap.friends, snap.squads) if q == 1])
         return self.lc.step(snap, FOCUS, regroup_en, cautious, reckless)
 
@@ -199,10 +200,24 @@ class LanchesterTests(unittest.TestCase):
         self.assertEqual(r.rally_a[1] // 10, APART[1] // 10)       # A walks to B
         self.assertEqual(r.rally_b[1] // 10, APART[1] // 10)       # B holds
 
-    def test_regroup_towards_attacking_squad(self):
-        r = self.step(two_squads(6, APART[0], 3, APART[1], 3))     # A 36 >= 36 attacks, B 9 regroups
+    def test_reserve_holds_while_partner_wins_alone(self):
+        r = self.step(two_squads(6, APART[0], 3, APART[1], 3))     # A 36 >= 36 attacks; B 9, safe: reserve
+        self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_HOLD))
+        self.assertEqual(r.rally_b[1] // 10, APART[1] // 10)       # B holds at its own centroid
+
+    def test_regroup_towards_attacking_squad_when_in_range(self):
+        # Roaches 6 units from B: B is in range, so it joins the attacking A rather than holding
+        r = self.step(two_squads(6, 500, 3, 400, 3, x=500, enemy=(500, 304)))
         self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_REGROUP))
-        self.assertEqual(r.rally_b[1] // 10, APART[0] // 10)       # B walks to the attacking A
+        self.assertEqual(r.rally_b, self.lc_centroid_a)
+
+    def test_both_regroup_the_squad_in_range_walks(self):
+        # A (5) in range, B (3) safe, both too weak alone: A walks to B although it is larger
+        self.step(two_squads(5, 440, 3, 200, 0, x=500, enemy=(600, 440)))
+        r = self.step(two_squads(5, 440, 3, 200, 3, x=500, enemy=(600, 440)))   # 25, 9 < 36
+        self.assertEqual((r.state_a, r.state_b), (SQ_REGROUP, SQ_REGROUP))
+        self.assertEqual(r.rally_a, self.lc_centroid_b)            # A (in range) walks to B
+        self.assertEqual(r.rally_b, self.lc_centroid_b)            # B (safe) holds
 
     def test_together_and_strong_enough_attack(self):
         self.step(two_squads(5, APART[0], 5, APART[1], 4))
@@ -222,9 +237,22 @@ class LanchesterTests(unittest.TestCase):
 
     def test_fallback_out_of_range_holds(self):
         r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))       # Roaches 30 units away
-        self.assertEqual(r.state_a, SQ_FALLBACK)
+        self.assertEqual(r.state_a, SQ_HOLD)
         self.assertEqual(r.rally_b, self.lc_centroid_b)             # leader B stays put
         self.assertEqual(r.rally_a, r.rally_b)                      # A joins it
+
+    def test_hold_and_fallback_are_separate_states(self):
+        # Out of range: HOLD at the leader's centroid. Roaches close in: FALLBACK (retreat point,
+        # counting towards the backstop). Out of range again (leashed): back to HOLD, count cleared.
+        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))                        # Roaches 30 units away
+        self.assertEqual((r.state_a, r.state_b), (SQ_HOLD, SQ_HOLD))
+        self.assertEqual(r.rally_b, self.lc_centroid_b)
+        r = self.step(in_range(3, 4, 4))
+        self.assertEqual((r.state_a, r.state_b), (SQ_FALLBACK, SQ_FALLBACK))
+        self.assertNotEqual(r.rally_b, self.lc_centroid_b)
+        self.assertEqual(self.lc.sq[0].fb_cnt, 1)
+        r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))
+        self.assertEqual((r.state_a, r.state_b, self.lc.sq[0].fb_cnt), (SQ_HOLD, SQ_HOLD, 0))
 
     def test_retreat_point_follows_the_squad(self):
         first = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4, x=500, enemy=(600, 440))).rally_a
@@ -246,13 +274,13 @@ class LanchesterTests(unittest.TestCase):
     def test_holding_out_of_range_is_safe(self):
         for _ in range(3 * FB_TIMEOUT):
             r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))   # Roaches 30 units away
-        self.assertEqual((r.state_a, r.last_a, r.state_b, r.last_b), (SQ_FALLBACK, False, SQ_FALLBACK, False))
+        self.assertEqual((r.state_a, r.last_a, r.state_b, r.last_b), (SQ_HOLD, False, SQ_HOLD, False))
         self.assertEqual(self.lc.sq[0].fb_cnt, 0)
 
     def test_reinforcements_while_holding_attack(self):
-        self.step(two_squads(3, NEAR[0], 3, NEAR[1], 4))           # 36 < 64: FALLBACK, out of range: hold
+        self.step(two_squads(3, NEAR[0], 3, NEAR[1], 4))           # 36 < 64, out of range: HOLD
         r = self.step(two_squads(4, NEAR[0], 4, NEAR[1], 4))       # 64 < 64 + 8: still holding
-        self.assertEqual(r.state_a, SQ_FALLBACK)
+        self.assertEqual(r.state_a, SQ_HOLD)
         r = self.step(two_squads(5, NEAR[0], 4, NEAR[1], 4))       # 81 >= 72: both attack
         self.assertEqual((r.state_a, r.state_b), (SQ_ATTACK, SQ_ATTACK))
 
@@ -274,9 +302,9 @@ class LanchesterTests(unittest.TestCase):
         self.assertTrue(r.last_b)                                  # B did not grow
 
     def test_hysteresis(self):
-        self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))           # FALLBACK
+        self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))           # HOLD (out of range)
         r = self.step(two_squads(4, NEAR[0], 4, NEAR[1], 4))       # 64 == P_E but needs P_E + margin
-        self.assertEqual(r.state_a, SQ_FALLBACK)
+        self.assertEqual(r.state_a, SQ_HOLD)
         r = self.step(two_squads(4, NEAR[0], 5, NEAR[1], 4))       # 81 >= 72
         self.assertEqual(r.state_a, SQ_ATTACK)
         r = self.step(two_squads(4, NEAR[0], 4, NEAR[1], 4))       # in ATTACK, 64 >= 64 holds
@@ -290,12 +318,12 @@ class LanchesterTests(unittest.TestCase):
         r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 0))       # zero-enemy sync clears FSM state
         self.assertEqual((r.state_a, r.last_a, self.lc.sq[0].fb_cnt, self.lc.prev_ne), (SQ_ATTACK, False, 0, 0))
         r = self.step(two_squads(3, NEAR[0], 4, NEAR[1], 4))
-        self.assertEqual((r.state_a, r.last_a), (SQ_FALLBACK, False))
+        self.assertEqual((r.state_a, r.last_a), (SQ_HOLD, False))
 
     def test_threshold_modes(self):
         self.assertEqual([threshold(64, c, k) for c, k in ((0, 0), (1, 0), (0, 1), (1, 1))], [64, 128, 32, 128])
         r = self.step(two_squads(5, NEAR[0], 5, NEAR[1], 4), cautious=1)
-        self.assertEqual(r.state_a, SQ_FALLBACK)
+        self.assertEqual(r.state_a, SQ_HOLD)
         lc = LanchesterState()
         r = lc.step(two_squads(3, NEAR[0], 4, NEAR[1], 4), FOCUS, 1, 0, 1)
         self.assertEqual(r.state_a, SQ_ATTACK)
@@ -303,7 +331,7 @@ class LanchesterTests(unittest.TestCase):
     def test_empty_squad_attacks_and_rallies_on_self(self):
         r = self.step(two_squads(3, NEAR[0], 0, 0, 4))
         self.assertEqual(r.state_b, SQ_ATTACK)
-        self.assertEqual(r.state_a, SQ_FALLBACK)                   # no partner to regroup with
+        self.assertEqual(r.state_a, SQ_HOLD)                   # no partner to regroup with
 
 
 class TransportTests(unittest.TestCase):

@@ -28,7 +28,7 @@ and `clean`. `tools/compare_regroup.py` warns about any run that is not clean.
 |---|---|---|---|---|
 | `regroup_wins.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 12.5 | A is too weak alone and regroups with B; together (64) they attack |
 | `both_weak.json` | 4 (64) | 3 (9), 6.0 | 3 (9), 12.5 | regroup, still too weak combined (36): fall back out of range; cornered (or after 56 decisions): last stand |
-| `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A |
+| `strong_a.json` | 3 (36) | 6 (36), 6.0 | 3 (9), 12.5 | A attacks at once; B regroups towards A (since the December 2 reserve rule: B holds in reserve while A wins alone) |
 
 ### Added December 2, with predictions written before any run
 
@@ -42,7 +42,7 @@ reported. Geometry may only be changed to clear setup warnings, never to improve
 |---|---|---|---|---|
 | `regroup_wide.json` | 3 (36) | 3 (9), 6.0 | 5 (25), 15.0 | REGROUP across a real gap (9 units): no piecemeal contact |
 | `regroup_wide_4.json` | 3 (36) | 3 (9), 6.0 | 4 (16), 15.0 | the same with 7 Marines, near the smallest force that wins (calibration: 3 Roaches beat 6 Marines, lose to 7) |
-| `safe_hold.json` | 4 (64) | 3 (9), 8.5 | 3 (9), 13.0 | REGROUP, FALLBACK into a safe hold, then +3 Marines at loop 240 (both SW1 settings) → ATTACK |
+| `safe_hold.json` | 4 (64) | 3 (9), 8.5 | 3 (9), 13.0 | HOLD out of range (A first closes the 4.5-unit gap to B), then +3 Marines at loop 240 (both SW1 settings) → ATTACK |
 
 Predictions (what counts as SW1 doing its job):
 
@@ -70,20 +70,28 @@ checked by the directed simulation case `cornered_last_stand`, not by a scripted
 Outcome (December 2, model and board identical; `docs/results.md`): prediction 2 met (`safe_hold`
 7 of 10 won with SW1 on, 0 of 10 off); prediction 1 not met (`regroup_wide` 9 vs 9, `regroup_wide_4`
 0 vs 0; the Roaches follow the weak squad as it walks back). The layouts were not changed after
-the runs.
+the runs. These numbers are from the host as of the runs; the December 2 HOLD changes to the host
+shift some seeds (`safe_hold` 9 of 10 with SW1 on; see `docs/results.md`, "December 2").
 
 `state_tour.json` (3 + 3 Marines, apart and out of range, vs 4 Roaches) is the second demo
-layout: REGROUP, then FALLBACK into a safe hold, then KEY0 reinforcements make both squads ATTACK
+layout: REGROUP, then HOLD out of range, then KEY0 reinforcements make both squads ATTACK
 (see `docs/demo.md` step 3). It is not in the comparison either.
 
-`regroup_demo.json` is for the lab demo only and is **not** part of the recorded comparison
-(`tools/compare_regroup.py` runs the six comparison layouts). In the three original layouts the squads start 6.5
-units apart, already close to the 5-unit "together" radius, so a regroup lasts one decision. The
-demo layout uses a per-squad `dy` (a squad's own y offset from the Roach centroid, overriding the
-layout `dy`) to start A at (dx 7, dy −3.5), out of Roach range, and B at (dx 15.5, dy +7.2), about
-14 units away: on seed 1 both squads REGROUP (A, the smaller, walks; B holds) for 9 decisions,
-then attack together. It is checked
-for seed 1 only (other seeds spawn the Roaches elsewhere and some spots fall off the arena).
+**Live demo, no timed reinforcements.** `tools/demo.sh scenario` passes `--keys-reinforce`, which
+drops a layout's scheduled `reinforce` (only `safe_hold` has one): the squads hold safely until the
+presenter presses `KEY0` (`SW2` down); three presses take P_AB to 81 and both attack. The layout's
+optional `keys` block (`expect`, `on`, `off`) replaces the texts so the screen asks for KEY0 instead
+of promising a timed arrival. `tools/compare_regroup.py` does not pass the flag, so the recorded
+comparison keeps the loop-240 reinforcement and stays reproducible.
+
+`reinforce.json` (formerly `regroup_demo.json`) is for the lab demo only and is **not** part of
+the recorded comparison (`tools/compare_regroup.py` runs the six comparison layouts). It uses a
+per-squad `dy` (a squad's own y offset from the Roach centroid, overriding the layout `dy`) to
+start A (5 Marines) at (dx 7, dy −3.5), just out of Roach range, and B (3) at (dx 15.5, dy +7.2),
+about 14 units away, against 2 Roaches. A attacks alone (25 ≥ 16); B, weak and safe, holds in
+reserve. The presenter adds a Roach with KEY0 (SW2 up): P_E 36, both REGROUP, A (in range) falls
+back to B, and together (64 ≥ 44) they attack. It is checked for seed 1 only (other seeds spawn
+the Roaches elsewhere and some spots fall off the arena).
 
 `dx` is the distance (map units) from the Roach centroid towards the side the Marines spawned
 on. Squads stand in 3-row columns, 0.8 units apart, offset `dy` (0.5) in y from the Roaches.

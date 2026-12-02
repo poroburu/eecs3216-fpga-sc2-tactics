@@ -5,7 +5,7 @@ import unittest
 from dataclasses import dataclass
 from pathlib import Path
 
-from host.sc2fpga.protocol import Reply, OK, NO_TARGET, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK, \
+from host.sc2fpga.protocol import Reply, OK, NO_TARGET, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK, SQ_HOLD, \
     UNIT_MARINE, UNIT_ROACH, OP_ADD, OP_REMOVE, MAX_UNITS
 from host.sc2fpga.tactics import SquadAssigner, build_frame, plan_orders, plan_edit, split_points, Q
 
@@ -31,9 +31,9 @@ def marines(n, x=30.0, y=28.0, tag0=1, dy=0.5):
     return [U(tag0 + k, P(x, y + dy * k)) for k in range(n)]
 
 
-def v2_reply(n, state_a=SQ_ATTACK, state_b=SQ_ATTACK, targets=None, **kw):
+def v2_reply(n, state_a=SQ_ATTACK, state_b=SQ_ATTACK, targets=None, rally_a=(480, 400), rally_b=(640, 400), **kw):
     return Reply(1, OK, 1, targets if targets is not None else [0] * n, 10, is_v2=True, regroup_en=1,
-                 state_a=state_a, state_b=state_b, rally_a=(480, 400), rally_b=(640, 400), **kw)
+                 state_a=state_a, state_b=state_b, rally_a=rally_a, rally_b=rally_b, **kw)
 
 
 class SquadAssignerTests(unittest.TestCase):
@@ -132,6 +132,54 @@ class OrderTests(unittest.TestCase):
             m.is_idle = True
         o = plan_orders(v2_reply(4, state_a=SQ_REGROUP, state_b=SQ_FALLBACK), self.fr, prev)
         self.assertEqual([x.unit.tag for x in o], [1, 2], "REGROUP re-issued to idle units, FALLBACK given once")
+
+    def test_fallback_hold_point_deadband(self):
+        """Holding out of range, the hold point (a live centroid) drifts a little each step: no new
+        orders for that, and none for Marines already standing on it. A retreat step (6 units) passes."""
+        ms = marines(4, x=20.0, y=20.0, dy=0.25)                      # all within 1.5 units of (20, 20)
+        far = marines(2, x=24.0, y=20.0, tag0=10)
+        fr = build_frame(1, 5.875, ms + far, self.en, [0] * 6)
+        hold = lambda x, y: v2_reply(6, state_a=SQ_HOLD, rally_a=(round(x * Q), round(y * Q)))
+        prev = {}
+        for m in ms:
+            prev[m.tag] = ("HOLD", q20 := round(20.0 * Q), q20)       # already holding there
+        o = plan_orders(hold(20.0, 20.0), fr, prev)
+        self.assertEqual([x.unit.tag for x in o], [10, 11], "Marines already holding on the point get no order")
+        self.assertEqual(plan_orders(hold(20.5, 20.25), fr, prev), [], "a small drift is not re-ordered")
+        self.assertEqual(plan_orders(hold(21.25, 20.0), fr, prev), [], "nor several small drifts in a row")
+        o = plan_orders(hold(14.0, 20.0), fr, prev)                    # the hold point jumps: everyone moves
+        self.assertEqual(len(o), 6)
+        self.assertTrue(all(x.point == (14.0, 20.0) for x in o))
+
+    def test_fallback_to_hold_cancels_retreat(self):
+        """FALLBACK -> HOLD: a Marine that has just crossed out of range onto the hold point is still
+        walking to the old retreat point, so it gets the hold move (which stops it there)."""
+        m = marines(1, x=31.0, y=28.0)
+        fr = build_frame(1, 5.875, m, self.en, [0])
+        prev = {}
+        plan_orders(v2_reply(1, state_a=SQ_FALLBACK, rally_a=(36 * Q, 28 * Q)), fr, prev)
+        o = plan_orders(v2_reply(1, state_a=SQ_HOLD, rally_a=(31 * Q, 28 * Q)), fr, prev)
+        self.assertEqual([(x.kind, x.point) for x in o], [("move", (31.0, 28.0))])
+
+    def test_short_fallback_step_is_taken(self):
+        """A retreat point clamped at the arena edge can be only ~1 unit from the last one: still ordered,
+        so the squad reaches the corner (and its last stand) instead of stopping short."""
+        m = marines(1, x=40.6, y=33.5)
+        fr = build_frame(1, 5.875, m, self.en, [0])
+        prev = {}
+        plan_orders(v2_reply(1, state_a=SQ_FALLBACK, rally_a=(round(40.6 * Q), round(33.5 * Q))), fr, prev)
+        o = plan_orders(v2_reply(1, state_a=SQ_FALLBACK, rally_a=(round(41.5 * Q), round(33.5 * Q))), fr, prev)
+        self.assertEqual(len(o), 1)
+
+    def test_attack_to_hold_moves_every_marine(self):
+        """ATTACK -> HOLD: Marines standing on the hold point are still attacking, so all get the move."""
+        ms = marines(4, x=20.0, y=20.0, dy=0.25)
+        fr = build_frame(1, 5.875, ms, self.en, [0] * 4)
+        prev = {}
+        plan_orders(v2_reply(4, targets=[0] * 4), fr, prev)                         # attacking
+        o = plan_orders(v2_reply(4, state_a=SQ_HOLD, rally_a=(320, 320)), fr, prev)  # hold at (20, 20)
+        self.assertEqual([(x.unit.tag, x.kind) for x in o], [(m.tag, "move") for m in ms])
+        self.assertEqual(plan_orders(v2_reply(4, state_a=SQ_HOLD, rally_a=(322, 320)), fr, prev), [])
 
     def test_v1_reply_ignores_squads(self):
         fr = build_frame(1, 5.875, self.ms, self.en, None)

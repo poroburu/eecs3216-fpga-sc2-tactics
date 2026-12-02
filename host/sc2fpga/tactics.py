@@ -8,12 +8,18 @@ from dataclasses import dataclass, field
 from typing import Any, Sequence
 
 from .protocol import (
-    Snapshot, Reply, MAX_UNITS, COORD_MAX, NO_TARGET, SQ_REGROUP, SQ_FALLBACK, UNIT_ROACH, OP_ADD,
+    Snapshot, Reply, MAX_UNITS, COORD_MAX, NO_TARGET, SQ_REGROUP, SQ_FALLBACK, SQ_HOLD, UNIT_ROACH, OP_ADD,
 )
 
 Q = 16                 # Q7.4 fixed point: 1/16 map unit
 SPLIT_LOOPS = 32       # --split-demo: game loops spent pulling a fresh spawn apart
 NEW_SPAWN_MIN = 4      # unexplained new Marines at or above this count are a fresh spawn, not reinforcements
+HOLD_DEADBAND = 24     # 1.5 map units (Q7.4): HOLD points closer than this to the last HOLD point given, or
+                       # to a Marine already holding, are not re-ordered. In HOLD the board reports the leading
+                       # squad's live centroid; ordering every Marine onto it each step makes them jostle,
+                       # which moves the centroid, which re-orders them: a slow creep. FALLBACK retreat
+                       # points get no deadband: a short step (clamped at the arena edge) must still be
+                       # taken, or the squad never reaches the corner and never makes its last stand.
 
 
 def q(v: float) -> int:
@@ -123,9 +129,10 @@ def _decision(reply: Reply, sq: int | None, t: int):
     """(dedup key, kind, arg) for one Marine, or None for no order."""
     if reply.is_v2 and sq is not None:
         st = reply.state_a if sq == 0 else reply.state_b
-        if st in (SQ_REGROUP, SQ_FALLBACK):
+        if st in (SQ_REGROUP, SQ_FALLBACK, SQ_HOLD):
             rx, ry = reply.rally_a if sq == 0 else reply.rally_b
-            key = ("REGROUP", rx >> 3, ry >> 3) if st == SQ_REGROUP else ("FALLBACK", rx, ry)
+            name = {SQ_REGROUP: "REGROUP", SQ_FALLBACK: "FALLBACK", SQ_HOLD: "HOLD"}[st]
+            key = ("REGROUP", rx >> 3, ry >> 3) if st == SQ_REGROUP else (name, rx, ry)
             return key, "move", (rx / Q, ry / Q)
     if t == NO_TARGET:
         return None
@@ -134,7 +141,10 @@ def _decision(reply: Reply, sq: int | None, t: int):
 
 def plan_orders(reply: Reply, frame: Frame, prev: dict) -> list[Order]:
     """Map a reply onto Marine orders, skipping ones already given (``prev`` is updated in place).
-    REGROUP and ATTACK orders are re-issued to idle Marines; FALLBACK points are given once."""
+    REGROUP and ATTACK orders are re-issued to idle Marines; FALLBACK points are given once each.
+    A HOLD point is given once on entering HOLD (replacing any retreat or attack still under way),
+    then not again for a point within HOLD_DEADBAND of the last HOLD point, nor to a Marine already
+    holding within HOLD_DEADBAND of the new point."""
     squads = frame.snapshot.squads
     units = list(frame.marines) + list(frame.extras)
     src = list(range(len(frame.marines))) + list(frame.extra_proxy)
@@ -152,8 +162,19 @@ def plan_orders(reply: Reply, frame: Frame, prev: dict) -> list[Order]:
         elif key[0] == "REGROUP":
             if prev.get(m.tag) != key or m.is_idle:
                 out.append(Order(m, "move", point=arg)); prev[m.tag] = key
-        elif prev.get(m.tag) != key:
-            out.append(Order(m, "move", point=arg)); prev[m.tag] = key
+        elif key[0] == "FALLBACK":
+            if prev.get(m.tag) != key:
+                out.append(Order(m, "move", point=arg)); prev[m.tag] = key
+        else:                                          # HOLD position
+            last = prev.get(m.tag)
+            holding = last is not None and last[0] == "HOLD"
+            near_last = holding and max(abs(last[1] - key[1]), abs(last[2] - key[2])) < HOLD_DEADBAND
+            mx, my = _xy(m)
+            on_spot = holding and max(abs(q(mx) - key[1]), abs(q(my) - key[2])) < HOLD_DEADBAND
+            if not near_last:
+                if not on_spot:
+                    out.append(Order(m, "move", point=arg))
+                prev[m.tag] = key
     return out
 
 

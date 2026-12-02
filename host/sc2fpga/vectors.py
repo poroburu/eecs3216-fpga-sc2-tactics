@@ -210,6 +210,12 @@ def lanchester_directed() -> list:
         q.frame("wounded_reengage", sw, *two(3, 400, 450, 2, 400, 430, 3, hp=60))  # 25 vs 15 + 8
         q.frame("hp_clamp", sw, *two(4, 400, 450, 3, 400, 430, 3, hp=255))     # HP over 145 counts as 145
         q.frame("hp_zero", sw, *two(1, 400, 450, 1, 400, 430, 3, hp=0))        # P_E 0: attack
+        # Reinforce: A (5) fights 2 Roaches alone, B (3) is safe and holds in reserve; a third Roach
+        # makes A too weak: both regroup, A (in range) walks back to B (safe), then both attack.
+        q.frame("sync_reserve", sw, *two(5, 500, 440, 3, 300, 440, 0, ex=600, ey=440))
+        q.frame("reserve_hold", sw, *two(5, 500, 440, 3, 300, 440, 2, ex=600, ey=440))
+        q.frame("danger_walks_to_safe", sw, *two(5, 500, 440, 3, 300, 440, 3, ex=600, ey=440))
+        q.frame("reinforced_attack", sw, *two(5, 340, 440, 3, 300, 440, 3, ex=600, ey=440))
         out += q.out
     return out
 
@@ -262,7 +268,8 @@ def lanchester_random(n_seq: int = 40, length: int = 25, seed: int = 3216) -> li
 
 def frame_v2() -> list:
     """One V2 frame for tb_vga_frame (docs/img/vga_sim_v2.png): Squad A (6 Marines, P_A 36) strong
-    enough alone against 3 Roaches (P_E 36) attacks; Squad B (3, P_B 9) is 7 units away and regroups."""
+    enough alone against 3 wounded Roaches (P_E 26) attacks; Squad B (3, P_B 9) is 7 units away, out of
+    Roach range: not needed, it holds in reserve (HOLD)."""
     q = V2Seq("frame_v2")
     sw = SW_TUNED | 1                                     # FOCUS, SW1 on
     q.frame("sync", sw, [], [], [])

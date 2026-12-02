@@ -8,7 +8,7 @@ reference.
 ```bash
 python3 host/gen_vectors.py        # regenerate sim/vectors/*.mem and host/vectors/*.jsonl
 sim/run_verilator.sh               # all sets: directed (34), sc2_trace (182), random (1000),
-                                   # lanchester (1760), lanchester_keys (8), then tb_lanchester
+                                   # lanchester (1780), lanchester_keys (8), then tb_lanchester
 ```
 
 Verilator 5 is required. One user-space install that works:

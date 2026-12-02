@@ -119,12 +119,12 @@ Reply   : 5B | snap | status | flags | n | n x target | meta | rally_a(4) | rall
              | p_a(2) | p_b(2) | p_ab(2) | p_e(2) | cycles(2) | chk     (25 + n bytes)
   flags = {last_b, last_a, ev_op, ev_unit, reckless, cautious, regroup_en, policy}
           bits 7:4 are 0 in error replies, and the 17 bytes from meta to p_e are 0
-  meta  = {ev_cnt[2:0], together, state_b[1:0], state_a[1:0]}   state: 0 ATTACK, 1 REGROUP, 2 FALLBACK
+  meta  = {ev_cnt[2:0], together, state_b[1:0], state_a[1:0]}   state: 0 ATTACK, 1 REGROUP, 2 FALLBACK, 3 HOLD
   ev_*  = KEY edits since the previous V2 OK reply: ev_unit 0 Marine / 1 Roach,
           ev_op 0 add / 1 remove, ev_cnt 0 = none, else 1..7 presses (one kind at a time)
   rally = REGROUP: the other squad's centroid (if both regroup, the larger squad gets its own
-          centroid and holds; equal sizes: B holds); FALLBACK: the retreat point while in Roach
-          range, the squad's own centroid (hold) once out of it; a follower gets its leader's
+          centroid and holds; equal sizes: B holds); FALLBACK: the retreat point (in Roach
+          range); HOLD: the squad's own centroid (out of range); a follower gets its leader's
 ```
 
 Per squad, with N its Marines, M the Roaches, P = N², P_AB = (N_A + N_B)², and
@@ -137,12 +137,14 @@ P_E = (M·q + 1) >> 1:
 - ATTACK if the strength in use (P_AB when together, else the squad's own P) is at least
   P_T, plus 8 when the squad is not already attacking (hysteresis);
 - otherwise REGROUP if apart and the other squad exists (if both regroup, the smaller walks to
-  the larger, which holds), else FALLBACK;
-- FALLBACK gets the squad out of Roach range. While its centroid is within 8 map units of the
-  Roach centroid, the retreat point is 6 map units further away in x and y (recomputed every
-  decision), clamped to the arena (x 23.5–41.5, y 21.5–33.5); out of range, the squad holds. If
-  both squads fall back, the smaller follows the larger one's retreat (equal sizes: B leads);
-- holding out of range is safe: the squad waits there, however long, for reinforcements;
+  the larger, which holds), else too weak: FALLBACK if in Roach range, HOLD if out of it;
+- FALLBACK (centroid within 8 map units of the Roach centroid): retreat. The retreat point is
+  6 map units further away in x and y (recomputed every decision), clamped to the arena
+  (x 23.5–41.5, y 21.5–33.5). Once out of range the squad enters HOLD;
+- HOLD (out of range: the Roaches are leashed): hold position at the squad's centroid, safely,
+  however long, waiting for reinforcements; back to FALLBACK if the Roaches come within range.
+  If both squads are too weak, the smaller follows the larger (equal sizes: B leads), and the
+  leader's position decides FALLBACK or HOLD for both;
 - last stand (ATTACK with `last` set) when the squad is still in range and the clamped retreat
   point is within 1 map unit of it on both axes (cornered, nowhere further to go), or after 56
   decisions in a row retreating in range as a backstop. It is kept until a new wave (more

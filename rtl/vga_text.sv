@@ -56,7 +56,7 @@ module vga_text (
       SQ_ATTACK:   st_str = "ATTACK     ";
       SQ_REGROUP:  st_str = "REGROUP    ";
       SQ_FALLBACK: st_str = "FALLBACK   ";
-      default:     st_str = "-          ";
+      SQ_HOLD:     st_str = "HOLD       ";
     endcase
   endfunction
 

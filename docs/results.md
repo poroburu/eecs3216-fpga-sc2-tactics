@@ -15,11 +15,16 @@
 The current demo build is the two-squad Lanchester design from PR #12 with the labelled VGA
 display (`rtl/vga_text.sv`), the December 1 VGA view fix (map scaled to 5/8 so the whole arena
 clears the banner and bars) and the December 2 squad rules: REGROUP (when both squads regroup,
-the smaller walks to the larger, which holds) and FALLBACK (retreat only while in Roach range, hold
-once out of it, last stand when cornered; the smaller squad follows the larger one's retreat), and
-enemy strength from Roach health (P_E = 4·M·ΣHP/145, which is 4·M² at full health). Compiled December 2, 2026; the full summary is in
-[`evidence/sc2fpga-fit-and-timing-dec2-hp.txt`](evidence/sc2fpga-fit-and-timing-dec2-hp.txt). The Dec 2 build
-before the health-based P_E was 20,546 LEs, +3.742 ns ([`dec2`](evidence/sc2fpga-fit-and-timing-dec2.txt)); the
+one walks to the other, which holds: the one in Roach range, otherwise the smaller), FALLBACK
+(retreat only while in Roach range, last stand when cornered; the smaller squad follows the larger
+one's retreat), HOLD (out of range and too weak, or in reserve while the other squad wins alone),
+and enemy strength from Roach health (P_E = 4·M·ΣHP/145, which is 4·M² at full health). Compiled
+December 2, 2026: 20,794 LEs, +3.004 ns setup / +0.113 ns hold slack, `hw_check` 2996/2996; the
+full summary is in
+[`evidence/sc2fpga-fit-and-timing-dec2-reserve.txt`](evidence/sc2fpga-fit-and-timing-dec2-reserve.txt).
+Earlier Dec 2 builds: separate HOLD state 20,764 LEs, +3.848 ns
+([`dec2-hold`](evidence/sc2fpga-fit-and-timing-dec2-hold.txt)); health-based P_E
+([`dec2-hp`](evidence/sc2fpga-fit-and-timing-dec2-hp.txt)); before it 20,546 LEs, +3.742 ns ([`dec2`](evidence/sc2fpga-fit-and-timing-dec2.txt)); the
 December 1 build was 20,255 LEs, +3.471 ns ([`dec1`](evidence/sc2fpga-fit-and-timing-dec1.txt));
 the November 30 labelled build 20,182 LEs, +3.376 ns.
 **These are the numbers to quote on report page 4.** The unlabelled Nov 30 build
@@ -64,9 +69,9 @@ bitstream (18,416 LEs), logs in `docs/evidence/hw_check_*.txt`.
 | Directed (34): ties, empty sets, range boundary, max coordinates, 16×16, all error codes, recovery | 34 / 34 | 34 / 34 (also with `SW0` = FOCUS: the full default check, 2496 / 2496 on Nov 30; 2951 / 2951 on Dec 2 with the new squad rules; 2976 / 2976 with the health-based P_E, `SW1` up, `evidence/hw_check_dec2_hp_strength.txt`) |
 | SC2 trace (182): 91 recorded snapshots × 2 policies | 182 / 182 | 182 / 182 |
 | Random (1,000): 515 with FOCUS in simulation | 1000 / 1000 | 1000 / 1000 |
-| Lanchester (1,760 since the health-based P_E; 1,735 earlier on Dec 2; 1,280 before): V2 two-squad sequences, every switch mode, in-range retreat, safe hold, cornered and backstop last stand, wounded and over-145 HP Roaches, errors and recovery | 1760 / 1760 | Dec 2: 1760 / 1760 with `SW1` up, `SW0` = FOCUS. Nov 30 (old rules): 1280 / 1280 each with `SW1` down, `SW1` up, `SW1`+`SW3` and `SW1`+`SW4` |
+| Lanchester (1,780 since the reserve rule; 1,760 with the health-based P_E; 1,735 earlier on Dec 2; 1,280 before): V2 two-squad sequences, every switch mode, in-range retreat, safe hold, reserve hold, in-range squad walks back, cornered and backstop last stand, wounded and over-145 HP Roaches, errors and recovery | 1780 / 1780 | Dec 2: 1780 / 1780 with `SW1` up, `SW0` = FOCUS. Nov 30 (old rules): 1280 / 1280 each with `SW1` down, `SW1` up, `SW1`+`SW3` and `SW1`+`SW4` |
 | Lanchester keys (8): KEY edits and the both-keys reset (simulation only) | 8 / 8 | n/a |
-| `tb_lanchester` (15 directed FSM checks) | pass | n/a |
+| `tb_lanchester` (19 directed FSM checks) | pass | n/a |
 | Mutation check: one corrupted expected byte | detected | n/a |
 
 The VGA frame period in simulation is 16,800,000 ns, exactly 800 × 525 × 2 clocks
@@ -546,6 +551,46 @@ rebuild and a board check):
 
 The 8-unit hysteresis margin already applies when re-entering ATTACK. In practice, then, the
 board only misjudges the exact tie while it is already attacking.
+
+## December 2 (after the runs above): separate HOLD state, steadier holding
+
+- **HOLD is its own squad state** (`SQ_HOLD = 2'd3`, teal on the VGA). Before, FALLBACK covered
+  both retreating in range and holding position out of range. Now FALLBACK means retreat (in
+  range) and HOLD means stand safely (out of range, Roaches leashed); HOLD returns to FALLBACK if
+  they come back into range. Rally points and every ATTACK/REGROUP decision are unchanged; only
+  the reported state code differs, so in the runs above every "FALLBACK" out of range would now
+  read HOLD. Build: 20,764 LEs, +3.848 ns setup / +0.090 ns hold slack
+  (`evidence/sc2fpga-fit-and-timing-dec2-hold.txt`); `hw_check` 2976/2976 on the board; Verilator
+  all five vector sets and `tb_lanchester` (new check `hold_to_fallback`) pass.
+- **Host: HOLD and FALLBACK orders are handled separately** (`tactics.py`). The hold point is the
+  leading squad's live centroid; re-ordering every Marine onto it each decision made them jostle
+  and creep towards the Roaches (seen after a KEY0 Marine changed which squad leads), so a HOLD
+  point is given once on entering HOLD (which also cancels a retreat still under way) and not
+  again for drifts under 1.5 map units (`HOLD_DEADBAND`). FALLBACK retreat points are ordered every
+  time they change, however short the step, so a squad backed against the arena edge reaches the
+  corner and makes its last stand. (A first version applied the deadband to FALLBACK too; both
+  reviewers found it stopped squads short of the corner and let Marines walk past the hold point.)
+- **The comparison above used the old host.** Re-run with the current host, model, `SW1` on,
+  seeds 1–10 (`evidence/sw1_model_dec2_host.jsonl`): `safe_hold` 9/0/1 (was 7/0/3),
+  `regroup_wide_4` 0/3/7 (was 0/1/9), `both_weak` 0/0/10 (was 0/2/8: every squad now retreats
+  to the corner and makes its last stand); `regroup_wins`, `strong_a` and `regroup_wide` unchanged
+  (9/0/1, 9/1/0, 9/0/1). The `SW1`-off rows do not depend on this (SW1 off is ATTACK only), so
+  `safe_hold` on vs off is now 9 vs 0 and the conclusions above stand. The table and the
+  pre-registration are kept as recorded; the board has not yet re-run these.
+- **Reserve and walk-back rules** (FSM, RTL and reference). A weak squad out of Roach range whose
+  partner is strong enough on its own (at the partner's current threshold) now HOLDs in reserve
+  instead of walking over; and when both squads regroup, the one in Roach range walks back to the
+  safe one (before, the larger squad always held, even under fire without shooting). Same four
+  states, no protocol or VGA change. Build: 20,794 LEs, +3.004 ns setup / +0.113 ns hold
+  (`evidence/sc2fpga-fit-and-timing-dec2-reserve.txt`); `hw_check` 2996/2996 on the board
+  (20 new directed vectors); `tb_lanchester` 19 checks. Model re-run, `SW1` on, seeds 1–10
+  (`evidence/sw1_model_dec2_reserve.jsonl`): every layout's won/held/lost is the same as the
+  host re-run above; in `strong_a` A has usually lost Marines by the first decision, so B still
+  regroups. The new demo layout `reinforce` (formerly `regroup_demo`) shows the rules: A attacks
+  alone, B waits in reserve, a KEY0 Roach makes A fall back to B, then both attack.
+- **Live demo** (`tools/demo.sh scenario`) skips the timed `safe_hold` reinforcement
+  (`--keys-reinforce`): the presenter adds Marines with KEY0. Roaches added with KEY0 count towards
+  the wave, so the run does not end while they are alive. The comparison runs are unaffected.
 
 ## Known warnings and limits
 

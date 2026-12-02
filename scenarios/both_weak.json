@@ -3,7 +3,7 @@
   "description": "Two 3-Marine squads (P 9 each, combined 36) against 4 Roaches (P_E 64).",
   "expect": "SW1 on: the squads regroup, are still too weak together (36 < 64), fall back out of Roach range; cornered against the arena edge they make a last stand. SW1 off: both attack at once.",
   "screen": {
-    "on": "The two squads are too weak to win, even together. Watch them join up, then retreat together to get out of the Roaches' reach (blue on the VGA). When they are cornered with nowhere left to run, they turn and fight to the end (orange).",
+    "on": "The two squads are too weak to win, even together. Watch them join up (yellow). If the Roaches are in reach they retreat (blue), and once out of reach they HOLD position safely (teal). Cornered with nowhere left to run, they turn and fight to the end (orange).",
     "off": "Squad tactics are off (SW1 down): every Marine simply attacks its target straight away, with no regrouping or retreat."
   },
   "roaches": 4,
