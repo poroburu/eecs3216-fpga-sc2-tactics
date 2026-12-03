@@ -20,7 +20,7 @@ def map_units(marine_x=41.33, roach_x=26.16, roach_y0=23.84):
 class LayoutTests(unittest.TestCase):
     def test_committed_layouts_load(self):
         names = sorted(p.stem for p in (ROOT / "scenarios").glob("*.json"))
-        self.assertEqual(names, ["both_weak", "regroup_demo", "regroup_wide", "regroup_wide_4", "regroup_wins", "safe_hold", "state_tour", "strong_a"])
+        self.assertEqual(names, ["both_weak", "regroup_wide", "regroup_wide_4", "regroup_wins", "reinforce", "safe_hold", "state_tour", "strong_a"])
         for n in names:
             lay = sc.Layout.load(ROOT / f"scenarios/{n}.json")
             self.assertEqual(lay.name, n)
@@ -33,6 +33,18 @@ class LayoutTests(unittest.TestCase):
                     self.assertEqual(sc.plan(lay, *map_units(**kw)).problems(), [])
         self.assertEqual((sc.Layout.load(ROOT / "scenarios/safe_hold.json").reinforce_loop,
                           sc.Layout.load(ROOT / "scenarios/safe_hold.json").reinforce_n), (240, 3))
+
+    def test_keys_reinforce_drops_the_timer_only(self):
+        ref = sc.Layout.load(ROOT / "scenarios/safe_hold.json")
+        keys = ref.manual_reinforce()
+        self.assertEqual((ref.reinforce_loop, ref.reinforce_n), (240, 3))    # the recorded comparison keeps it
+        self.assertEqual((keys.reinforce_loop, keys.reinforce_n), (None, 0))
+        self.assertEqual((keys.roaches, keys.squad_a, keys.squad_b, keys.dy),
+                         (ref.roaches, ref.squad_a, ref.squad_b, ref.dy))
+        self.assertIn("KEY0", keys.screen_on)
+        self.assertIn("KEY0", keys.expect)
+        lay = sc.Layout.load(ROOT / "scenarios/state_tour.json")
+        self.assertIs(lay.manual_reinforce(), lay)                           # no timer: unchanged
 
     def test_invalid_layouts_rejected(self):
         bad = [dict(roaches=5, squad_a=dict(n=3, dx=6), squad_b=dict(n=3, dx=14)),
@@ -82,15 +94,15 @@ class PlanTests(unittest.TestCase):
 
 
     def test_demo_layout_squads_apart_and_clean(self):
-        """regroup_demo: per-squad dy puts A and B far apart (more than the 5-unit "together" radius
+        """reinforce: per-squad dy puts A and B far apart (more than the 5-unit "together" radius
         plus a visible walk), every spot pathable, everything on the VGA."""
-        lay = sc.Layout.load(ROOT / "scenarios/regroup_demo.json")
+        lay = sc.Layout.load(ROOT / "scenarios/reinforce.json")
         ms, rs = map_units()
         p = sc.plan(lay, ms, rs)
         self.assertEqual(p.problems(), [])
         ca, cb = (sc._centroid([p.target[t] for t in p.target if p.squad_of[t] == q]) for q in (0, 1))
         self.assertGreater(((ca[0] - cb[0]) ** 2 + (ca[1] - cb[1]) ** 2) ** 0.5, 12)
-        self.assertAlmostEqual(ca[1] - p.roach_c[1], lay.squad_a.dy)
+        self.assertAlmostEqual(ca[1] - p.roach_c[1], lay.squad_a.dy, delta=0.25)   # 5 Marines: uneven last row
 
 
 class GeometryTests(unittest.TestCase):

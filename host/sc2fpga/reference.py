@@ -2,7 +2,7 @@
 from __future__ import annotations
 from .protocol import (
     Snapshot, Reply, NO_TARGET, MAX_UNITS, COORD_MAX, OK, BAD_RANGE,
-    CLOSEST, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK,
+    CLOSEST, SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK, SQ_HOLD,
 )
 
 K_MARINE = 1
@@ -94,13 +94,19 @@ def expected_cycles(s: Snapshot) -> int:
     return 1 if nf == 0 or ne == 0 else nf * ne + 2
 
 
-def _rule(cur: int, n_other: int, together: bool, p_self: int, p_comb: int, p_t: int) -> int:
-    need = p_t if cur == SQ_ATTACK else p_t + HYST_MARGIN
+def _need(cur: int, p_t: int) -> int:
+    """Strength needed to (stay in) ATTACK: P_T, or P_T + HYST_MARGIN to re-enter it."""
+    return p_t if cur == SQ_ATTACK else p_t + HYST_MARGIN
+
+
+def _rule(cur: int, n_other: int, together: bool, p_self: int, p_comb: int, p_t: int,
+          danger: bool = False, other_solo: bool = False) -> int:
     p_use = p_comb if together else p_self
-    if p_use >= need:
+    if p_use >= _need(cur, p_t):
         return SQ_ATTACK
     if not together and n_other != 0:
-        return SQ_REGROUP
+        # Reserve: the other squad is winning on its own and this one is safe: hold, don't join.
+        return SQ_HOLD if other_solo and not danger else SQ_REGROUP
     return SQ_FALLBACK
 
 
@@ -154,6 +160,8 @@ class LanchesterState:
 
         danger = [in_danger(c[0], ce), in_danger(c[1], ce)]
         rp = [retreat_point(c[0], ce), retreat_point(c[1], ce)]
+        # Partner strong enough alone (at its own current threshold): a weak, safe squad holds in reserve.
+        solo = [n[i] > 0 and p_self[i] >= _need(self.sq[i].state, p_t) for i in (0, 1)]
         base = []                       # (state from the rule, committed last stand) before FALLBACK
         for i in (0, 1):
             q, o = self.sq[i], 1 - i
@@ -162,7 +170,7 @@ class LanchesterState:
             elif q.last and not new_wave and not n[i] > q.prev_n:
                 base.append((SQ_ATTACK, True))
             else:
-                base.append((_rule(q.state, n[o], together, p_self[i], p_ab, p_t), False))
+                base.append((_rule(q.state, n[o], together, p_self[i], p_ab, p_t, danger[i], solo[o]), False))
         # Both falling back: the smaller squad follows the larger one's retreat (equal sizes: B
         # leads), so they stay together; the leader's position decides retreat, hold and last stand.
         both_fb = base[0][0] == SQ_FALLBACK and base[1][0] == SQ_FALLBACK
@@ -173,26 +181,32 @@ class LanchesterState:
             ns, last = base[i]
             cnt = 0
             if ns == SQ_FALLBACK:
-                # FALLBACK: get out of Roach range, then hold there safely (waiting for
-                # reinforcements). Last stand when still in range with nowhere further to go
-                # (cornered), or after FB_TIMEOUT decisions in range as a backstop.
+                # Too weak. In Roach range: FALLBACK (retreat); last stand when there is nowhere
+                # further to go (cornered), or after FB_TIMEOUT decisions in range as a backstop.
+                # Out of range (Roaches leashed): HOLD position safely, waiting for reinforcements.
                 j = lead[i]
                 if danger[j] and (cornered(c[j], rp[j]) or q.fb_cnt >= FB_TIMEOUT - 1):
                     ns, last = SQ_ATTACK, True
+                elif danger[j]:
+                    cnt = q.fb_cnt + 1
                 else:
-                    cnt = q.fb_cnt + 1 if danger[j] else 0
+                    ns = SQ_HOLD
             nxt.append((ns, last, cnt))
-        # Both regrouping: the smaller squad walks to the larger one, which holds at its own centroid
-        # (equal sizes: A walks, B holds). Otherwise a regrouping squad walks to the other squad.
+        # Both regrouping: if only one squad is in Roach range, it walks back to the safe one, which
+        # holds at its own centroid; otherwise the smaller walks to the larger (equal sizes: A walks,
+        # B holds). A squad regrouping alone walks to the other squad.
         both_rg = nxt[0][0] == SQ_REGROUP and nxt[1][0] == SQ_REGROUP
-        hold = [both_rg and n[0] > n[1], both_rg and n[1] >= n[0]]
+        if danger[0] != danger[1]:
+            hold = [both_rg and danger[1], both_rg and danger[0]]
+        else:
+            hold = [both_rg and n[0] > n[1], both_rg and n[1] >= n[0]]
         rally = []
         for i in (0, 1):
             q, o = self.sq[i], 1 - i
             ns, last, cnt = nxt[i]
-            if ns == SQ_FALLBACK:
+            if ns in (SQ_FALLBACK, SQ_HOLD):
                 j = lead[i]
-                rally.append(rp[j] if danger[j] else c[j])     # out of range: hold (the follower joins the leader)
+                rally.append(rp[j] if ns == SQ_FALLBACK else c[j])   # HOLD: the follower joins the leader
             else:
                 rally.append(c[o] if n[o] and not hold[i] else c[i])
             q.state, q.last, q.fb_cnt, q.prev_n = ns, last, cnt, n[i]

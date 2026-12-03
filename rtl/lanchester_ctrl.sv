@@ -13,19 +13,26 @@
 // Squad states (per squad A/B):
 //   2'd0 = ATTACK   : fight using target_select output
 //   2'd1 = REGROUP  : too weak alone, other squad alive and apart: join it. If both squads
-//                     regroup, the smaller one walks to the larger one's centroid and the larger
-//                     one holds at its own (equal sizes: A walks, B holds); otherwise the
-//                     regrouping squad walks to the other squad's centroid.
-//   2'd2 = FALLBACK : too weak even combined (or alone): get out of Roach range. While the squad
-//                     centroid is within DANGER_D2 of the enemy centroid, the retreat point is
-//                     FALLBACK_STEP further away on each axis, clamped to the arena; once out of
-//                     range the squad holds at its own centroid. If it is still in range and the
+//                     regroup and only one is within Roach range, that one walks back to the safe
+//                     one, which holds at its own centroid; otherwise the smaller walks to the
+//                     larger, which holds (equal sizes: A walks, B holds). A squad regrouping alone
+//                     walks to the other squad's centroid. Exception (reserve): a squad out of Roach
+//                     range whose partner is strong enough on its own (P_other >= its current
+//                     threshold) does not join: it HOLDs.
+//   2'd2 = FALLBACK : too weak even combined (or alone) and within Roach range (squad centroid
+//                     within DANGER_D2 of the enemy centroid): retreat. The retreat point is
+//                     FALLBACK_STEP further away on each axis, clamped to the arena. Once out of
+//                     range the squad enters HOLD. If it is still in range and the
 //                     clamped retreat point is within CORNER of it on both axes (nowhere further
 //                     to go), it commits to a last-stand ATTACK; FB_TIMEOUT decisions in a row
-//                     retreating in range are a backstop. Holding out of range is safe: it
-//                     resets the count, so the squad waits there for reinforcements. If both squads fall back, the smaller follows the larger
+//                     retreating in range are a backstop. If both squads fall back, the smaller follows the larger
 //                     one's retreat (equal sizes: B leads) and the leader's checks apply to both. A last stand is released by a new wave (more enemies) or
 //                     reinforcements (more friendlies in that squad).
+//   2'd3 = HOLD     : too weak, but out of Roach range (the Roaches are leashed): hold position at
+//                     the squad's centroid (the follower at the leader's) and wait for reinforcements;
+//                     or held in reserve while the other squad wins alone (see REGROUP).
+//                     Safe, so it resets the FB_TIMEOUT count. HOLD -> FALLBACK if the Roaches come
+//                     within range again; HOLD -> ATTACK once P >= P_T + HYST_MARGIN.
 //
 // Sequential datapath (meets 50 MHz): eval -> 16 accumulate cycles -> multiply -> centroid ->
 // distance -> FSM, `done` pulses 21 cycles after `eval`. Inputs must stay stable meanwhile
@@ -105,19 +112,23 @@ module lanchester_ctrl #(
     near = ((a > b) ? (a - b) : (b - a)) < CW'(CORNER);
   endfunction
 
+  // strength needed to stay in (P_T) or re-enter (P_T + HYST_MARGIN) ATTACK
+  function automatic logic [12:0] need_of(input logic [1:0] cur, input logic [11:0] p_thr);
+    need_of = (cur == SQ_ATTACK) ? {1'b0, p_thr} : {1'b0, p_thr} + 13'(HYST_MARGIN);
+  endfunction
+
   function automatic logic [1:0] rule(
     input logic [1:0]  cur,
     input logic [4:0]  n_other,
     input logic        is_together,
-    input logic [11:0] p_self, p_comb, p_thr
+    input logic [11:0] p_self, p_comb, p_thr,
+    input logic        danger, other_solo
   );
-    logic [12:0] need;
     logic [11:0] p_use;
-    need  = (cur == SQ_ATTACK) ? {1'b0, p_thr} : {1'b0, p_thr} + 13'(HYST_MARGIN);
     p_use = is_together ? p_comb : p_self;
-    if ({1'b0, p_use} >= need)            rule = SQ_ATTACK;
-    else if (!is_together && n_other != 0) rule = SQ_REGROUP;
-    else                                   rule = SQ_FALLBACK;
+    if ({1'b0, p_use} >= need_of(cur, p_thr)) rule = SQ_ATTACK;
+    else if (!is_together && n_other != 0)    rule = (other_solo && !danger) ? SQ_HOLD : SQ_REGROUP;
+    else                                       rule = SQ_FALLBACK;
   endfunction
 
   // ---------------- sequencer ----------------
@@ -159,10 +170,15 @@ module lanchester_ctrl #(
   logic [5:0] nc_a, nc_b;
   logic       tog_c;
   assign tog_c = (na != 0) && (nb != 0) && (d2_ab <= D2W'(REGROUP_DIST2));
-  // both regrouping: the larger squad holds, the smaller walks to it (tie: B holds)
+  // both regrouping: if only one is in Roach range it walks to the safe one, which holds;
+  // otherwise the larger squad holds and the smaller walks to it (tie: B holds)
   logic       hold_a, hold_b;
-  assign hold_a = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && (na > nb);
-  assign hold_b = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && (nb >= na);
+  assign hold_a = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && ((dang_a != dang_b) ? dang_b : (na > nb));
+  assign hold_b = (ns_a == SQ_REGROUP) && (ns_b == SQ_REGROUP) && ((dang_a != dang_b) ? dang_a : (nb >= na));
+  // each squad strong enough on its own at its current threshold (the partner then holds in reserve)
+  logic       solo_a, solo_b;
+  assign solo_a = (na != 0) && ({1'b0, pa_r} >= need_of(state_a, pt_r));
+  assign solo_b = (nb != 0) && ({1'b0, pb_r} >= need_of(state_b, pt_r));
 
   // Both falling back: the smaller squad follows the larger one's retreat (tie: B leads), so they
   // stay together; the leader's position decides retreat, hold and last stand for both.
@@ -176,11 +192,11 @@ module lanchester_ctrl #(
     bl_a = 1'b0;
     if (!r_en || ne == 0 || na == 0) bs_a = SQ_ATTACK;
     else if (last_a && !new_wave && !(na > prev_na)) begin bs_a = SQ_ATTACK; bl_a = 1'b1; end
-    else bs_a = rule(state_a, nb, tog_c, pa_r, pab_r, pt_r);
+    else bs_a = rule(state_a, nb, tog_c, pa_r, pab_r, pt_r, dang_a, solo_b);
     bl_b = 1'b0;
     if (!r_en || ne == 0 || nb == 0) bs_b = SQ_ATTACK;
     else if (last_b && !new_wave && !(nb > prev_nb)) begin bs_b = SQ_ATTACK; bl_b = 1'b1; end
-    else bs_b = rule(state_b, na, tog_c, pb_r, pab_r, pt_r);
+    else bs_b = rule(state_b, na, tog_c, pb_r, pab_r, pt_r, dang_b, solo_a);
     fol_a = (bs_a == SQ_FALLBACK) && (bs_b == SQ_FALLBACK) && (nb >= na);
     fol_b = (bs_a == SQ_FALLBACK) && (bs_b == SQ_FALLBACK) && (na > nb);
     // Squad A
@@ -189,7 +205,8 @@ module lanchester_ctrl #(
       if (fol_a ? (dang_b && (corner_b || fb_cnt_a >= 6'(FB_TIMEOUT - 1)))
                 : (dang_a && (corner_a || fb_cnt_a >= 6'(FB_TIMEOUT - 1)))) begin
         ns_a = SQ_ATTACK; nl_a = 1'b1;
-      end else nc_a = (fol_a ? dang_b : dang_a) ? fb_cnt_a + 6'd1 : 6'd0;
+      end else if (fol_a ? dang_b : dang_a) nc_a = fb_cnt_a + 6'd1;
+      else ns_a = SQ_HOLD;                       // out of range: safe to hold (count stays 0)
     end
     // Squad B
     ns_b = bs_b; nl_b = bl_b; nc_b = 6'd0;
@@ -197,7 +214,8 @@ module lanchester_ctrl #(
       if (fol_b ? (dang_a && (corner_a || fb_cnt_b >= 6'(FB_TIMEOUT - 1)))
                 : (dang_b && (corner_b || fb_cnt_b >= 6'(FB_TIMEOUT - 1)))) begin
         ns_b = SQ_ATTACK; nl_b = 1'b1;
-      end else nc_b = (fol_b ? dang_a : dang_b) ? fb_cnt_b + 6'd1 : 6'd0;
+      end else if (fol_b ? dang_a : dang_b) nc_b = fb_cnt_b + 6'd1;
+      else ns_b = SQ_HOLD;
     end
   end
 
@@ -275,15 +293,15 @@ module lanchester_ctrl #(
           last_a <= nl_a; last_b <= nl_b;
           fb_cnt_a <= nc_a; fb_cnt_b <= nc_b;
           prev_na <= na; prev_nb <= nb; prev_ne <= ne;
-          // FALLBACK: retreat point while in Roach range, own centroid (hold) once out of it
-          if (ns_a == SQ_FALLBACK) begin
+          // FALLBACK: retreat point (in Roach range); HOLD: own centroid (out of range)
+          if (ns_a == SQ_FALLBACK || ns_a == SQ_HOLD) begin
             rally_ax <= fol_a ? (dang_b ? rpxb : cxb) : (dang_a ? rpxa : cxa);
             rally_ay <= fol_a ? (dang_b ? rpyb : cyb) : (dang_a ? rpya : cya);
           end else begin
             rally_ax <= (nb != 0 && !hold_a) ? cxb : cxa;
             rally_ay <= (nb != 0 && !hold_a) ? cyb : cya;
           end
-          if (ns_b == SQ_FALLBACK) begin
+          if (ns_b == SQ_FALLBACK || ns_b == SQ_HOLD) begin
             rally_bx <= fol_b ? (dang_a ? rpxa : cxa) : (dang_b ? rpxb : cxb);
             rally_by <= fol_b ? (dang_a ? rpya : cya) : (dang_b ? rpyb : cyb);
           end else begin

@@ -135,12 +135,12 @@ Both frames are simulated from the board's `VGA_R/G/B` pins (`sim/tb_vga_frame.s
 | 9 | Small filled square | A squad A Marine |
 | 10 | Diamond with a white centre | A squad B Marine |
 | 11 | Dim line | A Marine's chosen target, in that Roach's colour. Drawn only for squads in ATTACK |
-| 12 | **Magenta crosshair** | **REGROUP rally point**: the centre of the squad being joined. If both squads regroup, the smaller walks to the larger, which holds; both crosses then sit on the larger squad |
+| 12 | **Magenta crosshair** | **REGROUP rally point**: the centre of the squad being joined. If both squads regroup, one walks to the other, which holds (the one in Roach range walks; otherwise the smaller); both crosses then sit on the squad that holds |
 | 13 | Bars P_A, P_B, P_AB, P_E | Square-law strengths, 2 px per unit; P_A and P_B in their squad's state colour, P_E red. A bar over 255 is drawn full with a white end cap |
 | 14 | White vertical line | The attack threshold P_T (magenta at the right edge if beyond the scale) |
 | 15 | Numbers on the right | The four strengths in decimal |
-| 16 | Marine colour (two-squad mode) | Green ATTACK, yellow REGROUP, **blue FALLBACK**, orange last-stand ATTACK |
-| 17 | **Cyan crosshair** | **FALLBACK retreat point**: 6 map units further from the Roaches than the squad, updated every decision; on the squad itself once it is out of range (holding) |
+| 16 | Marine colour (two-squad mode) | Green ATTACK, yellow REGROUP, **blue FALLBACK**, **teal HOLD**, orange last-stand ATTACK |
+| 17 | **Cyan crosshair** | **FALLBACK retreat point**: 6 map units further from the Roaches than the squad, updated every decision; in **HOLD** (teal) it sits on the squad itself |
 | 18 | P_AB colour | Bright cyan when P_AB ≥ P_T (strong enough together), dark teal when below |
 | | Grid | One line per map unit |
 
@@ -178,13 +178,20 @@ FOCUS concentrates fire on the weakest Roach in range, so enemies die sooner and
 - **ATTACK** if the strength in use (P_AB if together, else the squad's own) ≥ the threshold
   (P_E, or 2·P_E cautious, or P_E/2 reckless). To go *back* to ATTACK it needs 8 more
   (**hysteresis**, so it doesn't flicker);
-- else **REGROUP** if they're apart and the other squad exists: join the other squad. If both squads
-  regroup, only the smaller one walks (to the larger one's centre) and the larger one holds still;
-  equal sizes, A walks and B holds. This is what makes REGROUP look different from FALLBACK;
-- else **FALLBACK**: get out of the Roaches' range. While the squad is within 8 map units of the
-  Roaches' centre it walks away (a point 6 units further, every decision, never off the arena);
-  once out of range it holds there **safely**, as long as it takes, waiting for reinforcements.
-  If both squads fall back, the smaller follows the larger.
+- else, if they're apart and the other squad exists:
+  - **HOLD in reserve** if this squad is out of Roach range and the other squad is strong enough on
+    its own (its own P ≥ its current threshold): it isn't needed, so it stays safe and waits;
+  - otherwise **REGROUP**: join the other squad. If both squads regroup and only one is in Roach
+    range, that one walks back to the safe one, which holds still. Otherwise only the smaller one
+    walks (to the larger one's centre) and the larger one holds; equal sizes, A walks and B holds.
+    This is what makes REGROUP look different from FALLBACK;
+- else the squad is too weak, and its state depends on whether the Roaches can reach it:
+  - **FALLBACK** (blue, moving): the squad is within 8 map units of the Roaches' centre, so it
+    walks away (a point 6 units further, every decision, never off the arena);
+  - **HOLD** (teal, standing still): out of range, the Roaches are leashed, so it is **safe to hold
+    position** as long as it takes, waiting for reinforcements. If the Roaches come back into
+    range it returns to FALLBACK.
+  If both squads are too weak, the smaller follows the larger.
 - **Last stand**: if a falling-back squad is still in range but can't get any further away (it is
   cornered against the arena edge), it turns and fights to the end. Backstop: after 56 decisions
   (about 20 s) in a row retreating *in range* it does the same. A last stand ends only when more
@@ -195,10 +202,10 @@ Three precise points a TA may ask about:
 - **Together shares strength, not the decision.** Both squads use P_AB, but each keeps its own
   state, hysteresis, last-stand flag and backstop count. At P_AB = 64 against a threshold of 64, a
   squad already attacking stays in ATTACK, while one coming from REGROUP needs 72.
-- **"Safe" is measured on the leader's centre.** The hold starts when that centre is more than
+- **"Safe" is measured on the leader's centre.** HOLD starts when that centre is more than
   8 map units from the Roaches' centre; a single Marine at the edge can still be shot. The +8
   hysteresis is on strength only, so squads sitting right at the 5-unit "together" distance can
-  switch between REGROUP and FALLBACK.
+  switch between REGROUP and FALLBACK/HOLD.
 - **"Cornered" means the retreat point (after clamping to the arena) moves the squad less than
   1 map unit on both axes.** In practice that is an arena corner or edge. It also triggers if the
   squad's and Roaches' centres coincide, since there is then no direction to retreat in. The 56 is
@@ -213,8 +220,10 @@ Every decision, each squad's next state is chosen like this (`rtl/lanchester_ctr
 | `SW1` down, no Roaches, or this squad has no Marines | ATTACK |
 | In a last stand, and no new wave or reinforcements | ATTACK (last stand continues) |
 | Strength in use ≥ threshold (+8 if not already attacking) | ATTACK |
-| Squads apart and the other squad exists | REGROUP (if both regroup: the smaller walks, the larger holds) |
-| Otherwise (together but still too weak, or alone) | FALLBACK (retreat while in range, hold safely when out); cornered while in range, or 56 in a row in range: last-stand ATTACK |
+| Squads apart, other squad exists, this one out of range, other strong enough alone | HOLD (reserve) |
+| Squads apart and the other squad exists | REGROUP (if both regroup: the one in Roach range walks to the safe one; else the smaller walks to the larger) |
+| Otherwise, in Roach range (together but still too weak, or alone) | FALLBACK (retreat); cornered, or 56 in a row in range: last-stand ATTACK |
+| Otherwise, out of Roach range | HOLD (stand still, safe, wait for reinforcements) |
 
 Honest result (board identical to the model run for run): regrouping worked mechanically
 (squads met up with survivors in every run). When P_E counted only Roaches, `regroup_wins` won
@@ -258,11 +267,11 @@ Agree on it as a team.
   short and we still finish one pair per clock.
 - **Q: Why is the Lanchester unit sequential instead of combinational?** The first combinational
   version failed timing by 33.7 ns at 50 MHz. Done over 21 clocks it passes; the whole design now
-  has +3.076 ns setup slack.
+  has +3.004 ns setup slack.
 - **Q: How do you get a centroid without a divider?** Sum the coordinates, then multiply by a
   lookup of round(32768 / n) and shift right 15 bits.
-- **Q: How did you test it?** `sim/tb_lanchester.sv` (9 directed checks of the FSM alone) and
-  the 1,760-case `lanchester` vector set through the whole board, compared byte for byte with the
+- **Q: How did you test it?** `sim/tb_lanchester.sv` (19 directed checks of the FSM alone) and
+  the 1,780-case `lanchester` vector set through the whole board, compared byte for byte with the
   Python reference `host/sc2fpga/reference.py`.
 
 ### Vaughn: `vga_timing.sv`, `vga_render.sv`, `vga_text.sv`
@@ -329,12 +338,12 @@ Agree on it as a team.
 
 | | |
 |---|---|
-| Logic elements | **20,782 / 49,760 (42 %)**, of which `vga_render` 14,025 |
+| Logic elements | **20,794 / 49,760 (42 %)**, of which `vga_render` about 14,000 (14,025 in the December 1 build) |
 | Registers | 5,905 |
 | Embedded 9-bit multipliers | 96 / 288 (64 VGA lines, 28 Lanchester, 4 distances) |
 | Memory bits | 280 (two delay chains Quartus packed into M9K blocks; no data in RAM) |
 | PLLs | 0 |
-| Timing | 50 MHz, **+3.076 ns** setup slack, no failing paths |
+| Timing | 50 MHz, **+3.004 ns** setup slack, +0.113 ns hold, no failing paths |
 | Clocks per decision | nF·nE + 2 (e.g. 23 for 7 vs 3); max 258 = 5.16 µs |
 | Tests | 2,976 frames in simulation **and** on the board, every byte equal to the Python reference |
 

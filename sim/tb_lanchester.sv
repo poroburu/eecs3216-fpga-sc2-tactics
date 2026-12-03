@@ -69,16 +69,16 @@ module tb_lanchester;
     step_eval(5, 464, 400, 5, 496, 400, 4, 1);
     check("together_reengage", state_a == 0 && state_b == 0 && together);
 
-    // 3) Casualties drop them to 3+4=7 Marines (pAB=49 < 64) while together -> FALLBACK (2).
-    //    The Roaches at x=900 are 25+ map units away (out of range): B (4, the leader) holds and
-    //    A (3) joins it.
+    // 3) Casualties drop them to 3+4=7 Marines (pAB=49 < 64) while together. The Roaches at x=900
+    //    are 25+ map units away (out of range, leashed) -> HOLD (3): B (4, the leader) holds at its
+    //    centroid and A (3) joins it.
     step_eval(3, 464, 400, 4, 496, 400, 4, 1);
-    check("depleted_fallback_hold", state_a == 2 && state_b == 2 && p_ab == 49 && together &&
+    check("depleted_hold", state_a == 3 && state_b == 3 && p_ab == 49 && together &&
           rally_ax == 496 && rally_bx == 496 && rally_ay == 400 && rally_by == 400);
 
-    // 4) Hysteresis check: 4+4=8 Marines (pAB=64 == pE=64, below 64+8=72) -> stays FALLBACK (2)
+    // 4) Hysteresis check: 4+4=8 Marines (pAB=64 == pE=64, below 64+8=72) -> stays HOLD (3)
     step_eval(4, 464, 400, 4, 496, 400, 4, 1);
-    check("hysteresis_no_flicker", state_a == 2 && state_b == 2);
+    check("hysteresis_no_flicker", state_a == 3 && state_b == 3);
 
     // 5) One Roach dies (ne=3 -> pE=36; 64 >= 36+8=44) -> re-enters ATTACK (0)
     step_eval(4, 464, 400, 4, 496, 400, 3, 1);
@@ -88,10 +88,10 @@ module tb_lanchester;
     step_eval(5, 400, 400, 5, 560, 400, 4, 0);
     check("sw1_off_bypass", state_a == 0 && state_b == 0);
 
-    // 7) SW3 cautious: 10 Marines (100) vs 4 Roaches needs 2*64 = 128 -> FALLBACK
+    // 7) SW3 cautious: 10 Marines (100) vs 4 Roaches needs 2*64 = 128 -> too weak; out of range: HOLD
     cautious = 1;
     step_eval(5, 464, 400, 5, 496, 400, 4, 1);
-    check("cautious_fallback", state_a == 2 && state_b == 2 && p_t == 128);
+    check("cautious_hold", state_a == 3 && state_b == 3 && p_t == 128);
 
     // 8) SW4 reckless: 7 Marines (49) vs 4 Roaches needs 64/2 = 32 -> ATTACK
     cautious = 0; reckless = 1;
@@ -101,12 +101,14 @@ module tb_lanchester;
     // 9) Tuned, Roaches out of range: holding is safe, no last stand however long it lasts
     reckless = 0;
     for (int i = 0; i < 60; i++) step_eval(3, 464, 400, 4, 496, 400, 4, 1);
-    check("hold_safe", state_a == 2 && state_b == 2 && !last_a && !last_b && rally_ax == 496 && rally_bx == 496);
+    check("hold_safe", state_a == 3 && state_b == 3 && !last_a && !last_b && rally_ax == 496 && rally_bx == 496);
 
-    // 9b) Roaches 4 units away (in range) with room to retreat, but they stay in range:
-    //     56 decisions retreating in range -> backstop last-stand ATTACK
+    // 9b) Roaches 4 units away (in range) with room to retreat: HOLD -> FALLBACK (2), retreat point
+    //     away from the Roaches. They stay in range: 56 decisions retreating -> backstop last stand
     ex = 560; ey = 400;
-    for (int i = 0; i < 56; i++) step_eval(3, 464, 400, 4, 496, 400, 4, 1);
+    step_eval(3, 464, 400, 4, 496, 400, 4, 1);
+    check("hold_to_fallback", state_a == 2 && state_b == 2 && !last_a && rally_bx == 496 - 96);
+    for (int i = 0; i < 55; i++) step_eval(3, 464, 400, 4, 496, 400, 4, 1);
     check("last_stand_backstop", state_a == 0 && state_b == 0 && last_a && last_b);
 
     // 10) Roaches 7 units to +x (in range). B (4) leads: retreat 96 to -x and to -y away from the
@@ -130,12 +132,26 @@ module tb_lanchester;
     step_eval(3, 464, 400, 2, 496, 400, 3, 1);            // 3 Roaches at 90 HP: P_E 23 <= P_AB 25
     check("wounded_stay_attack", state_a == 0 && state_b == 0 && p_e == 23 && p_ab == 25);
     hp = 145;
-    step_eval(3, 464, 400, 2, 496, 400, 3, 1);            // full health again: P_E 36 > 25
-    check("healed_fallback", state_a == 2 && state_b == 2 && p_e == 36);
+    step_eval(3, 464, 400, 2, 496, 400, 3, 1);            // full health again: P_E 36 > 25, out of range
+    check("healed_hold", state_a == 3 && state_b == 3 && p_e == 36);
     hp = 255;
     step_eval(4, 464, 400, 3, 496, 400, 3, 1);            // HP over 145 counts as 145: 49 >= 36 + 8
     check("hp_clamp_attack", state_a == 0 && state_b == 0 && p_e == 36);
     hp = 145;
+
+    // 13) Reinforce: A (5) in range of 2 Roaches attacks alone (25 >= 16); B (3) is safe and apart,
+    //     so it holds in reserve (HOLD at its own centroid) instead of joining.
+    ex = 600; ey = 440;
+    step_eval(5, 500, 440, 3, 300, 440, 0, 1);            // sync
+    step_eval(5, 500, 440, 3, 300, 440, 2, 1);
+    check("reserve_hold", state_a == 0 && state_b == 3 && rally_bx == 300);
+    //     A third Roach (P_E 36): both too weak alone, both REGROUP. A is in range, B is not:
+    //     A walks back to B (although A is larger), B holds.
+    step_eval(5, 500, 440, 3, 300, 440, 3, 1);
+    check("danger_walks_to_safe", state_a == 1 && state_b == 1 && rally_ax == 300 && rally_bx == 300);
+    //     Together: P_AB 64 >= 36 + 8, both attack.
+    step_eval(5, 340, 440, 3, 300, 440, 3, 1);
+    check("reinforced_attack", state_a == 0 && state_b == 0 && together);
 
     $display("ALL LANCHESTER TESTS PASSED");
     $finish;

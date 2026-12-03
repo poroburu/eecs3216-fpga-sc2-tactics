@@ -14,7 +14,8 @@ V2 Reply   : 5B | snap | status | flags  | n | n x target | meta | rally_a(4) | 
   ev_*  = KEY edits since the previous V2 OK reply: ev_unit 0 Marine / 1 Roach,
           ev_op 0 add / 1 remove, ev_cnt 0 = none, else 1..7 presses
   rally = REGROUP: other squad's centroid, or own when both regroup and this squad is larger
-          (it holds; equal sizes: B holds); FALLBACK: retreat point
+          (it holds; equal sizes: B holds); FALLBACK: retreat point; HOLD: position to hold
+  state = 0 ATTACK, 1 REGROUP, 2 FALLBACK (in enemy range, retreating), 3 HOLD (out of range)
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -25,8 +26,8 @@ MAX_UNITS = 16
 COORD_MAX = 2047          # unsigned Q7.4: 1/16 map unit
 NO_TARGET = 0xFF
 CLOSEST, FOCUS = 0, 1
-SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK = 0, 1, 2
-STATE_NAME = {0: "ATTACK", 1: "REGROUP", 2: "FALLBACK"}
+SQ_ATTACK, SQ_REGROUP, SQ_FALLBACK, SQ_HOLD = 0, 1, 2, 3
+STATE_NAME = {0: "ATTACK", 1: "REGROUP", 2: "FALLBACK", 3: "HOLD"}
 UNIT_MARINE, UNIT_ROACH = 0, 1
 OP_ADD, OP_REMOVE = 0, 1
 STATUS = {0: "OK", 1: "BAD_CHECKSUM", 2: "BAD_COUNT", 3: "TIMEOUT", 4: "BAD_RANGE"}

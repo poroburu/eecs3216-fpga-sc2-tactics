@@ -1,9 +1,9 @@
 {
   "name": "strong_a",
   "description": "Squad A (6 Marines, P_A 36) against 3 Roaches (P_E 36); Squad B (3, P_B 9) starts far back.",
-  "expect": "A is strong enough alone and attacks immediately; B regroups towards A, and the pair attack together once within 5 units.",
+  "expect": "A is strong enough alone and attacks; B, too weak alone and out of Roach range, holds in reserve while A is winning. If A drops below the threshold, B joins (REGROUP) and they attack together once within 5 units.",
   "screen": {
-    "on": "Squad A is strong enough to fight on its own, so it attacks straight away. The weaker Squad B walks up to join it (yellow on the VGA), and the two fight together once they meet.",
+    "on": "Squad A is strong enough to fight on its own, so it attacks. The weaker Squad B is not needed and waits safely in reserve (teal on the VGA); it walks up to join (yellow) only if A becomes too weak alone.",
     "off": "Squad tactics are off (SW1 down): every Marine simply attacks its target straight away, with no regrouping or retreat."
   },
   "roaches": 3,
