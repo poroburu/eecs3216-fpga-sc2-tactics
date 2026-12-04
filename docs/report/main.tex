@@ -19,6 +19,7 @@
 \usepackage{tabularx}
 \usepackage[font=footnotesize,labelfont=bf,skip=2pt]{caption}
 \usepackage{xcolor}
+\usepackage{adjustbox}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,automata,fit,calc}
 \usepackage[hidelinks]{hyperref}
@@ -161,37 +162,37 @@ responsible for, and can explain, the design.
 \vspace{-2pt}
 \begin{figure}[h]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   font=\scriptsize,
-  blk/.style={draw, rounded corners=1pt, align=center, minimum height=7mm, inner sep=2pt, fill=#1},
+  blk/.style={draw, rounded corners=1pt, align=center, minimum height=9mm, inner sep=2pt, fill=#1},
   blk/.default=white,
-  ar/.style={-{Stealth[length=1.6mm]}, thick},
-  node distance=3.5mm and 4mm]
-  \node[blk=gray!15] (pc) {PC host\\SC2 + Python};
-  \node[blk, right=of pc] (urx) {\code{uart\_rx}\\8-N-1, 434 clk/bit};
-  \node[blk=blue!8, right=of urx] (frx) {\code{frame\_rx}\\9-state parser\\staging $\to$ commit};
-  \node[blk=green!10, right=6mm of frx, yshift=5mm] (ts) {\code{target\_select}\\3-stage pipeline\\1 pair / clock};
-  \node[blk=green!10, below=2.5mm of ts] (lc) {\code{lanchester\_ctrl}\\sequential, 21 clk\\squad FSM};
-  \node[blk=orange!12, right=6mm of ts, yshift=-5mm] (top) {\code{sc2fpga\_top}\\control FSM\\display regs};
-  \node[blk=blue!8, right=of top] (ftx) {\code{frame\_tx}\\reply + checksum};
-  \node[blk, below=of ftx] (utx) {\code{uart\_tx}};
-  \node[blk=purple!8, below=5mm of top] (vga) {\code{vga\_timing}, \code{vga\_render}\\\code{vga\_text}, \code{font\_rom}};
-  \node[blk, left=of vga] (hex) {\code{hex7seg}$\times$6\\LEDR};
-  \node[blk, left=of hex] (key) {\code{key\_ctrl}\\SW0--9, KEY0/1};
+  ar/.style={-{Stealth[length=1.6mm]}, thick}]
+  \node[blk=gray!15, minimum width=18mm] (pc)  at (0.9,0)   {PC host\\SC2 + Python};
+  \node[blk, minimum width=21mm]          (urx) at (4.1,0)   {\code{uart\_rx}\\8-N-1\\434 clk/bit};
+  \node[blk=blue!8, minimum width=22mm]   (frx) at (6.85,0)   {\code{frame\_rx}\\9-state parser\\staging$\to$commit};
+  \node[blk=green!10, minimum width=26mm] (ts)  at (10.35,0.62) {\code{target\_select}\\3-stage pipeline, 1 pair/clk};
+  \node[blk=green!10, minimum width=26mm] (lc)  at (10.35,-0.62) {\code{lanchester\_ctrl}\\sequential, 21 clk + FSM};
+  \node[blk=orange!12, minimum width=22mm](top) at (13.65,0)  {\code{sc2fpga\_top}\\control FSM\\display regs};
+  \node[blk=blue!8, minimum width=21mm]   (ftx) at (16.35,0)  {\code{frame\_tx}\\reply +\\checksum};
+  \node[blk, minimum width=14mm]          (utx) at (18.5,0)  {\code{uart\_tx}};
+  \node[blk, minimum width=26mm]          (key) at (10.35,-2.25) {\code{key\_ctrl}\\SW0--9 sync, KEY0/1};
+  \node[blk=purple!8, minimum width=34mm] (vga) at (15.0,-2.25) {\code{vga\_timing}, \code{vga\_render}\\\code{vga\_text}, \code{font\_rom}};
+  \node[blk, minimum width=17mm]          (hex) at (18.4,-2.25) {\code{hex7seg}$\times$6\\LEDR};
   \draw[ar] (pc) -- node[above]{GPIO[0]} (urx);
-  \draw[ar] (urx) -- node[above]{byte} (frx);
-  \draw[ar] (frx.east) -- ++(2mm,0) |- (ts.west);
-  \draw[ar] (frx.east) -- ++(2mm,0) |- (lc.west);
-  \draw[ar] (ts.east) -- ++(2mm,0) |- (top.west);
-  \draw[ar] (lc.east) -- ++(2mm,0) |- (top.west);
+  \draw[ar] (urx) -- node[above, pos=0.4]{byte} (frx);
+  \draw[ar] (frx.east) -- ++(0.45,0) |- (ts.west);
+  \draw[ar] (frx.east) -- ++(0.45,0) |- (lc.west);
+  \draw[ar] (ts.east) -- ++(0.3,0) |- ([yshift=1mm]top.west);
+  \draw[ar] (lc.east) -- ++(0.3,0) |- ([yshift=-1mm]top.west);
   \draw[ar] (top) -- (ftx);
   \draw[ar] (ftx) -- (utx);
-  \draw[ar] (utx.west) -- ++(-3mm,0) node[below left, inner sep=1pt]{GPIO[1] $\to$ PC};
-  \draw[ar] (top) -- (vga);
-  \draw[ar] (top.south west) ++(1mm,0) |- (hex.east);
-  \draw[ar] (key.north) |- ($(frx.south)+(0,-6mm)$) -| (top.south west);
-  \node[right=1mm of vga, align=left, font=\tiny] {VGA 640$\times$480\\25 MHz enable};
-\end{tikzpicture}
+  \draw[ar] (utx.north) -- ++(0,0.95) -| node[pos=0.25, above]{GPIO[1]: reply frame to PC} (pc.north);
+  \draw[ar] (key.east) -| ([xshift=-8mm]top.south);
+  \draw[ar] ([xshift=4mm]top.south) -- ([xshift=4mm]top.south |- vga.north);
+  \draw[ar] ([xshift=9mm]top.south) |- (18.4,-1.2) -- (hex.north);
+  \node[below=0.5mm of vga, font=\tiny] {VGA 640$\times$480, 25 MHz pixel enable};
+\end{tikzpicture}}
 \caption{Block diagram. One 50~MHz clock domain, no PLL. Green: datapaths; blue: framing; orange: control.}
 \label{fig:block}
 \end{figure}
@@ -199,39 +200,42 @@ responsible for, and can explain, the design.
 
 \begin{figure}[h]
 \centering
-\begin{minipage}[t]{0.40\textwidth}\centering
-\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]}, node distance=9mm and 11mm,
-  every state/.style={draw, rounded corners=2pt, rectangle, minimum height=5mm, inner sep=2pt, fill=orange!10}]
-  \node[state, initial, initial text={}, initial where=above] (idle) {IDLE};
-  \node[state, right=of idle] (comp) {COMPUTE};
-  \node[state, below=of comp] (pause) {PAUSE};
-  \node[state, below=of idle] (reply) {REPLY};
-  \node[state, left=7mm of reply] (err) {ERROR};
+\begin{minipage}[c]{0.44\textwidth}\centering
+\adjustbox{max width=\linewidth}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  st/.style={draw, rounded corners=2pt, minimum height=6mm, minimum width=15mm, fill=orange!10}]
+  \node[st] (idle)  at (0,0)     {IDLE};
+  \node[st] (comp)  at (3.6,0)   {COMPUTE};
+  \node[st] (pause) at (3.6,-2.0) {PAUSE};
+  \node[st] (reply) at (0,-2.0)  {REPLY};
+  \node[st] (err)   at (-2.9,0)  {ERROR};
+  \draw[<-] (idle.north) -- ++(0,0.4) node[above]{reset};
   \draw[->] (idle) -- node[above]{\code{req\_ok}} (comp);
   \draw[->] (comp) -- node[right, align=left]{done\\SW8 up} (pause);
-  \draw[->] (comp) -- node[above, sloped]{done, SW8 down} (reply);
+  \draw[->] (comp.south west) -- node[fill=white, inner sep=1pt, sloped]{done, SW8 down} (reply.north east);
   \draw[->] (pause) -- node[below]{SW8 down} (reply);
-  \draw[->] (reply) -- node[left, align=right]{\code{ftx\_done}} (idle);
-  \draw[->] (idle) -| node[above left, pos=0.3]{\code{req\_err}} (err);
-  \draw[->] (err.south) -- ++(0,-3mm) -| node[below, pos=0.25]{\code{ftx\_done}} ([xshift=-2mm]reply.south);
-\end{tikzpicture}
+  \draw[->] (reply) -- node[left]{\code{ftx\_done}} (idle);
+  \draw[->] (idle.west) to[bend right=30] node[above]{\code{req\_err}} (err.east);
+  \draw[->] (err.south east) to[bend right=30] node[below]{\code{ftx\_done}} (idle.south west);
+\end{tikzpicture}}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.58\textwidth}\centering
-\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]}, node distance=8mm and 20mm,
-  every state/.style={draw, rounded corners=2pt, rectangle, minimum height=5mm, inner sep=2pt, fill=green!10}]
-  \node[state] (att) {ATTACK};
-  \node[state, right=of att] (reg) {REGROUP};
-  \node[state, below=11mm of att] (fb) {FALLBACK};
-  \node[state, below=11mm of reg] (hold) {HOLD};
-  \draw[->] (att) -- node[above]{$P<P_T$, apart} (reg);
-  \draw[->] (reg.north) to[bend right=20] node[above]{$P_{\mathrm{use}}\ge P_T{+}8$} (att.north);
-  \draw[->] (att) -- node[left, align=right]{weak,\\in range} (fb);
-  \draw[->] (fb) -- node[below]{out of range} (hold);
-  \draw[->] ([xshift=3mm]hold.north) -- node[right, align=left]{reserve}  ([xshift=3mm]reg.south);
-  \draw[->] (hold) -- node[above, sloped]{$P_{\mathrm{use}}\ge P_T{+}8$} (att);
-  \draw[->] (hold.south) to[bend left=25] node[below]{Roaches in range} (fb.south);
-  \draw[->] (fb.west) to[bend left=35] node[left, align=right]{cornered or\\56 decisions:\\last stand} (att.west);
-\end{tikzpicture}
+\begin{minipage}[c]{0.54\textwidth}\centering
+\adjustbox{max width=\linewidth}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]},
+  st/.style={draw, rounded corners=2pt, minimum height=6mm, minimum width=17mm, fill=green!10}]
+  \node[st] (att)  at (0,0)     {ATTACK};
+  \node[st] (reg)  at (5.2,0)   {REGROUP};
+  \node[st] (fb)   at (0,-2.4)  {FALLBACK};
+  \node[st] (hold) at (5.2,-2.4){HOLD};
+  \draw[->] (att) -- node[above]{$P_{\mathrm{use}}<P_T$, squads apart} (reg);
+  \draw[->] (reg.north) to[bend right=18] node[above]{$P_{\mathrm{use}}\ge P_T{+}8$} (att.north);
+  \draw[->] ([xshift=4mm]att.south) -- node[right, align=left]{too weak,\\in range} ([xshift=4mm]fb.north);
+  \draw[->] ([xshift=-4mm]fb.north) -- node[left, align=right]{last stand:\\cornered or\\56 decisions} ([xshift=-4mm]att.south);
+  \draw[->] (fb) -- node[above]{out of range} (hold);
+  \draw[->] (hold.south) to[bend left=20] node[below]{Roaches in range} (fb.south);
+  \draw[->] (hold.north west) -- node[pos=0.55, fill=white, inner sep=1pt, sloped]{$P_{\mathrm{use}}\ge P_T{+}8$} (att.south east);
+  \draw[<->] (reg) -- node[right, align=left]{reserve /\\both weak} (hold);
+\end{tikzpicture}}
 \end{minipage}
 \caption{Left: top-level control FSM (\code{sc2fpga\_top}). Right: per-squad FSM (\code{lanchester\_ctrl}),
 main transitions. $P_{\mathrm{use}}$ is $P_{AB}$ when the squads are within 5 map units, else the squad's own $P$;
