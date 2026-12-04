@@ -1,0 +1,382 @@
+% EECS 3216 final project report. Strict 4-page layout from the Nov 28, 2026 announcement:
+%   p.1 title, tier, names; p.2 abstract + introduction; p.3 hardware design and simulation;
+%   p.4 results, Quartus resource numbers, challenges.
+% Every number here comes from docs/results.md, docs/report-evidence.md and docs/evidence/.
+% If the RTL changes, recompile (tools/qbuild.sh) and update Table 1 before submitting.
+% Build: latexmk -pdf main.tex   (output: main.pdf, copied to report.pdf)
+\documentclass[10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[top=0.55in,bottom=0.5in,left=0.6in,right=0.6in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[font=footnotesize,labelfont=bf,skip=2pt]{caption}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,automata,fit,calc}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small EECS 3216: Digital Systems Engineering}
+\rhead{\small Final Project Report}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{13pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist[itemize]{leftmargin=1.1em,itemsep=0pt,topsep=1pt,parsep=0pt}
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{5pt}{1pt}
+\titleformat{\subsection}{\small\bfseries}{\thesubsection}{0.4em}{}
+\titlespacing*{\subsection}{0pt}{3pt}{0pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\st}[1]{\textsf{\small #1}}
+% Fill in before submitting if the video goes in the zip as a link (eClass size limit).
+\newcommand{\videourl}{}
+
+\begin{document}
+
+%% ============================== PAGE 1 ==============================
+\thispagestyle{fancy}
+\vspace*{1.2in}
+\begin{center}
+{\LARGE\bfseries FPGA Tactical Controller for\\[4pt] StarCraft II Micro Scenarios\par}
+\vspace{14pt}
+{\large Target tier: \textbf{Tier A}\par}
+\vspace{4pt}
+{\normalsize EECS 3216 E: Digital Systems Engineering, Fall 2026\par}
+\vspace{24pt}
+\begin{tabular}{ll}
+\toprule
+\textbf{Team member} & \textbf{Student number}\\
+\midrule
+Marlin Lachance & 213885025\\
+Vaughn Chan & 219846914\\
+Hafsa Manazir & 219780428\\
+Vladislav Prasko & 220741781\\
+\bottomrule
+\end{tabular}
+\vspace{20pt}
+
+{\small Board: Terasic DE10-Lite (Intel MAX~10 10M50DAF484C7G), 50~MHz\\
+Source, testbenches and evidence: \url{https://github.com/poroburu/eecs3216-fpga-sc2-tactics}\par}
+\if\relax\detokenize\expandafter{\videourl}\relax\else
+{\small Demo video: \url{\videourl}\par}
+\fi
+\end{center}
+\vfill
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{../img/vga_legend.png}
+\caption{The board's own VGA output (640$\times$480 at 60~Hz), simulated from the \code{VGA\_R/G/B}
+pins by \code{sim/tb\_vga\_frame.sv}. (a) Squad~A is strong enough and attacks; squad~B is too weak
+alone and walks to A. (b) Even together the squads are weaker than the Roaches
+($P_{AB}=36 < P_E=64$) and inside their range, so both fall back to one retreat point.}
+\label{fig:vga}
+\end{figure}
+\vspace*{0.3in}
+\clearpage
+
+%% ============================== PAGE 2 ==============================
+\section*{Abstract}
+We built a hardware controller that plays the combat in StarCraft~II's \emph{DefeatRoaches} mini-game.
+On every decision the PC sends the unit positions and health to a DE10-Lite over a 115{,}200-baud
+UART. The FPGA validates the frame, chooses a target for each Marine, runs a two-squad finite state
+machine (FSM) based on Lanchester's square law, and replies. The PC only turns the reply into game orders.
+The design is 14 original SystemVerilog source files in one 50~MHz clock domain: a UART and framing
+layer, a pipelined target-selection datapath, a sequential strength datapath with a four-state squad
+FSM (ATTACK, REGROUP, FALLBACK, HOLD), and a VGA renderer. It uses 20{,}794 logic elements (42\,\%) and
+no PLL or RAM IP, and meets timing with $+3.004$~ns setup slack. On the board, all 2{,}996 test frames
+matched an independent Python reference byte for byte. Over ten seeded games the board reproduced the
+reference game for game, and the focus-fire policy scored a mean of 62.4 against 32.1 for nearest-target.
+With squad tactics on, a scripted layout that is unwinnable without reinforcements went from 0 to 7
+wins out of 10. On two other layouts the squad rules did not help, and we report why.
+
+\section*{Introduction}
+\textbf{Goal.} Small-unit combat (``micro'') is a decision problem with a precise specification:
+given where every unit is, which enemy should each unit shoot, and should a group fight at all?
+We wanted that decision made entirely in digital hardware that we designed and verified, so the
+result is deterministic and has a known latency (at most 258 clocks, 5.16~\textmu s, for targeting).
+The PC is reduced to a sensor and an actuator, the way a physical plant would be in an embedded control
+loop~\cite{leeseshia}. If the board does not answer correctly, the Marines get no new orders. The host has
+no targeting logic to fall back on.
+
+\textbf{Closed loop.} StarCraft~II is paused every 8 game loops (0.36~s of game time). The Python host
+reads the Marines and Roaches, converts positions to Q7.4 fixed point, and sends one request frame. The
+FPGA replies with one Roach index per Marine; with squad tactics on, the reply also carries each squad's
+state, a rally or retreat point, and the four strengths. The host issues \code{Attack} or \code{Move}
+orders and advances the game.
+
+\textbf{What the FPGA decides.} \emph{Targeting} (\code{SW0}): CLOSEST picks the nearest Roach;
+FOCUS picks the lowest-health Roach in range, falling back to the nearest one.
+\emph{Squad tactics} (\code{SW1}): each squad's square-law strength $P=N^2$ is compared with the
+Roaches' $P_E = 4M\cdot\sum\!\mathrm{HP}/145$, which equals $4M^2$ at full health~\cite{lanchester,stanescu}.
+A squad that is too weak alone regroups with the other squad. If the squads are too weak even together,
+they leave Roach range and hold until reinforcements arrive.
+Switches set the threshold (\code{SW3}/\code{SW4}) and pause the board (\code{SW8});
+\code{KEY0}/\code{KEY1} add or remove units live, and holding both resets the controller.
+
+\textbf{Original work (ours).} All 14 HDL source files in \code{rtl/}:
+\code{uart\_rx}, \code{uart\_tx}, \code{frame\_rx}, \code{frame\_tx}, \code{target\_select},
+\code{lanchester\_ctrl}, \code{key\_ctrl}, \code{vga\_timing}, \code{vga\_render}, \code{vga\_text},
+\code{font\_rom} (glyphs drawn by our \code{tools/gen\_font.py}), \code{hex7seg}, the top level
+\code{sc2fpga\_top} and the shared package \code{sc2fpga\_pkg}. Also ours: the testbenches in \code{sim/},
+the protocol, the Python reference model and test-vector generator, the host bridge, and the scripted
+scenarios.
+
+\textbf{External sources.} \emph{No Quartus IP cores} are used (no PLL, ADC or RAM IP); the 25~MHz
+pixel rate is a clock enable. External software: StarCraft~II and the DefeatRoaches map from DeepMind's
+PySC2 mini-games~\cite{pysc2}; the \code{burnysc2} Python library~\cite{burnysc2}; \code{pyserial};
+Intel Quartus Prime Lite, Questa and Verilator. The targeting rules adapt Churchill and Buro's
+combat scripts~\cite{churchill}; the squad states follow the guarded-FSM pattern of Millington~\cite{millington}.
+We used Claude (Anthropic) as a coding assistant, as disclosed in our proposal; every member is
+responsible for, and can explain, the design.
+
+{\small
+\renewcommand{\refname}{\normalsize References}
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}
+\bibitem{lanchester} F.~W. Lanchester, \emph{Aircraft in Warfare: The Dawn of the Fourth Arm}, Constable, 1916.
+\bibitem{stanescu} M.~Stanescu, N.~Barriga and M.~Buro, ``Using Lanchester attrition laws for combat prediction in StarCraft,'' \emph{Proc.\ AIIDE}, 2015.
+\bibitem{churchill} D.~Churchill and M.~Buro, ``Portfolio greedy search and simulation for large-scale combat in StarCraft,'' \emph{Proc.\ IEEE CIG}, 2013.
+\bibitem{pysc2} O.~Vinyals \emph{et al.}, ``StarCraft II: A new challenge for reinforcement learning,'' arXiv:1708.04782, 2017.
+\bibitem{burnysc2} BurnySc2, \emph{python-sc2} (v7.3.0), \url{https://github.com/BurnySc2/python-sc2}.
+\bibitem{leeseshia} E.~A. Lee and S.~A. Seshia, \emph{Introduction to Embedded Systems}, 2nd ed., MIT Press, 2017.
+\bibitem{millington} I.~Millington, \emph{AI for Games}, 3rd ed., CRC Press, 2019, \S5.3.
+\end{thebibliography}
+}
+\clearpage
+
+%% ============================== PAGE 3 ==============================
+\section*{Hardware Design and Simulation}
+\vspace{-2pt}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  blk/.style={draw, rounded corners=1pt, align=center, minimum height=7mm, inner sep=2pt, fill=#1},
+  blk/.default=white,
+  ar/.style={-{Stealth[length=1.6mm]}, thick},
+  node distance=3.5mm and 4mm]
+  \node[blk=gray!15] (pc) {PC host\\SC2 + Python};
+  \node[blk, right=of pc] (urx) {\code{uart\_rx}\\8-N-1, 434 clk/bit};
+  \node[blk=blue!8, right=of urx] (frx) {\code{frame\_rx}\\9-state parser\\staging $\to$ commit};
+  \node[blk=green!10, right=6mm of frx, yshift=5mm] (ts) {\code{target\_select}\\3-stage pipeline\\1 pair / clock};
+  \node[blk=green!10, below=2.5mm of ts] (lc) {\code{lanchester\_ctrl}\\sequential, 21 clk\\squad FSM};
+  \node[blk=orange!12, right=6mm of ts, yshift=-5mm] (top) {\code{sc2fpga\_top}\\control FSM\\display regs};
+  \node[blk=blue!8, right=of top] (ftx) {\code{frame\_tx}\\reply + checksum};
+  \node[blk, below=of ftx] (utx) {\code{uart\_tx}};
+  \node[blk=purple!8, below=5mm of top] (vga) {\code{vga\_timing}, \code{vga\_render}\\\code{vga\_text}, \code{font\_rom}};
+  \node[blk, left=of vga] (hex) {\code{hex7seg}$\times$6\\LEDR};
+  \node[blk, left=of hex] (key) {\code{key\_ctrl}\\SW0--9, KEY0/1};
+  \draw[ar] (pc) -- node[above]{GPIO[0]} (urx);
+  \draw[ar] (urx) -- node[above]{byte} (frx);
+  \draw[ar] (frx.east) -- ++(2mm,0) |- (ts.west);
+  \draw[ar] (frx.east) -- ++(2mm,0) |- (lc.west);
+  \draw[ar] (ts.east) -- ++(2mm,0) |- (top.west);
+  \draw[ar] (lc.east) -- ++(2mm,0) |- (top.west);
+  \draw[ar] (top) -- (ftx);
+  \draw[ar] (ftx) -- (utx);
+  \draw[ar] (utx.west) -- ++(-3mm,0) node[below left, inner sep=1pt]{GPIO[1] $\to$ PC};
+  \draw[ar] (top) -- (vga);
+  \draw[ar] (top.south west) ++(1mm,0) |- (hex.east);
+  \draw[ar] (key.north) |- ($(frx.south)+(0,-6mm)$) -| (top.south west);
+  \node[right=1mm of vga, align=left, font=\tiny] {VGA 640$\times$480\\25 MHz enable};
+\end{tikzpicture}
+\caption{Block diagram. One 50~MHz clock domain, no PLL. Green: datapaths; blue: framing; orange: control.}
+\label{fig:block}
+\end{figure}
+\vspace{-6pt}
+
+\begin{figure}[h]
+\centering
+\begin{minipage}[t]{0.40\textwidth}\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]}, node distance=9mm and 11mm,
+  every state/.style={draw, rounded corners=2pt, rectangle, minimum height=5mm, inner sep=2pt, fill=orange!10}]
+  \node[state, initial, initial text={}, initial where=above] (idle) {IDLE};
+  \node[state, right=of idle] (comp) {COMPUTE};
+  \node[state, below=of comp] (pause) {PAUSE};
+  \node[state, below=of idle] (reply) {REPLY};
+  \node[state, left=7mm of reply] (err) {ERROR};
+  \draw[->] (idle) -- node[above]{\code{req\_ok}} (comp);
+  \draw[->] (comp) -- node[right, align=left]{done\\SW8 up} (pause);
+  \draw[->] (comp) -- node[above, sloped]{done, SW8 down} (reply);
+  \draw[->] (pause) -- node[below]{SW8 down} (reply);
+  \draw[->] (reply) -- node[left, align=right]{\code{ftx\_done}} (idle);
+  \draw[->] (idle) -| node[above left, pos=0.3]{\code{req\_err}} (err);
+  \draw[->] (err.south) -- ++(0,-3mm) -| node[below, pos=0.25]{\code{ftx\_done}} ([xshift=-2mm]reply.south);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.58\textwidth}\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]}, node distance=8mm and 20mm,
+  every state/.style={draw, rounded corners=2pt, rectangle, minimum height=5mm, inner sep=2pt, fill=green!10}]
+  \node[state] (att) {ATTACK};
+  \node[state, right=of att] (reg) {REGROUP};
+  \node[state, below=11mm of att] (fb) {FALLBACK};
+  \node[state, below=11mm of reg] (hold) {HOLD};
+  \draw[->] (att) -- node[above]{$P<P_T$, apart} (reg);
+  \draw[->] (reg.north) to[bend right=20] node[above]{$P_{\mathrm{use}}\ge P_T{+}8$} (att.north);
+  \draw[->] (att) -- node[left, align=right]{weak,\\in range} (fb);
+  \draw[->] (fb) -- node[below]{out of range} (hold);
+  \draw[->] ([xshift=3mm]hold.north) -- node[right, align=left]{reserve}  ([xshift=3mm]reg.south);
+  \draw[->] (hold) -- node[above, sloped]{$P_{\mathrm{use}}\ge P_T{+}8$} (att);
+  \draw[->] (hold.south) to[bend left=25] node[below]{Roaches in range} (fb.south);
+  \draw[->] (fb.west) to[bend left=35] node[left, align=right]{cornered or\\56 decisions:\\last stand} (att.west);
+\end{tikzpicture}
+\end{minipage}
+\caption{Left: top-level control FSM (\code{sc2fpga\_top}). Right: per-squad FSM (\code{lanchester\_ctrl}),
+main transitions. $P_{\mathrm{use}}$ is $P_{AB}$ when the squads are within 5 map units, else the squad's own $P$;
+$P_T = P_E$, $2P_E$ (\code{SW3}) or $P_E/2$ (\code{SW4}); the $+8$ is hysteresis. \code{SW1} down forces ATTACK.}
+\label{fig:fsm}
+\end{figure}
+\vspace{-8pt}
+
+{\small
+\textbf{Link and framing (sequential).} \code{uart\_rx} re-checks the start bit at its middle and samples
+each bit at its centre with a 434-clock counter (115{,}200 baud at 50~MHz). \code{frame\_rx} is a 9-state byte FSM
+(SYNC, SNAP, NF, NE, R2H, R2L, FREC, EREC, CHK). It writes the fields into \emph{staging} registers
+while it accumulates an 8-bit checksum, and copies them into the \emph{committed} registers in one
+clock only after the checksum, counts ($\le 16$) and coordinate ranges pass. A corrupted frame
+therefore cannot leave half-updated data. Errors produce a coded reply (bad checksum, count, range,
+or a 10~ms inter-byte timeout), light \code{LEDR1}, show the code on \code{HEX5:4}, and the parser
+then hunts for the next sync byte with no reset needed. The top-level FSM (Fig.~\ref{fig:fsm}) accepts a commit only in
+IDLE, so the inputs stay stable during a computation.
+
+\textbf{Targeting datapath (pipelined).} \code{target\_select} streams one (Marine, Roach) pair per clock
+through three registered stages: S1 two 12-bit subtractors; S2 two embedded multipliers and an adder
+($d^2=\Delta x^2+\Delta y^2$, exact); S3 a range comparator and a running minimum over a 36-bit key
+$\{\overline{\text{in range}},\ \text{HP or }0,\ d^2,\ j\}$. Concatenating the fields in priority order turns
+the policy into a single unsigned compare, and the index $j$ makes every answer unique. A decision takes
+$n_F n_E + 2$ clocks (at most 258, 5.16~\textmu s), shown on \code{HEX3:0}.
+
+\textbf{Strength datapath and squad FSM (sequential).} \code{lanchester\_ctrl} steps through
+ACC (16 cycles summing unit counts, HP and centroids per squad), MUL, CEN, DIST and FSM, and finishes 21 clocks
+after the targeting result. The square terms use the embedded multipliers. $P_E$ is computed without a divider:
+$q=(\sum\mathrm{HP}\cdot113+1024)\gg11$, which is exactly $8M$ at full health, then $P_E=(Mq+1)\gg1$.
+The next-state logic (Fig.~\ref{fig:fsm}) is combinational and registered once per decision.
+A first, fully combinational version failed timing by $-33.7$~ns.
+
+\textbf{Display (combinational pixel logic, registered pipeline).} A 25~MHz pixel enable drives
+\code{vga\_timing} (800$\times$525 counters). \code{vga\_render} reads only display registers that the control FSM copies
+at the end of COMPUTE, so each frame shows one consistent snapshot (Fig.~\ref{fig:vga}). A pixel
+lies on a target line when $|(P-F)\times(T-F)|\le\max(|\Delta x|,|\Delta y|)$ inside the bounding
+box: two multiplies per line, no divider. \code{vga\_text} draws labels from a 5$\times$7
+\code{font\_rom}.
+
+\textbf{Design flow and simulation before hardware.} Quartus Prime Lite 25.1std (synthesis, fitting,
+pin assignments, Timing Analyzer with a 20~ns \code{clk50} constraint, programming). Before every bitstream, testbenches
+in Verilator (in CI) and Questa drove the \emph{UART pins} of the full top level with five vector sets generated by
+our Python reference model, which is written independently of the HDL. Every reply byte was compared, including the
+cycle count and checksum: directed 34 (ties, range boundaries, 16$\times$16, every error code and recovery),
+91 recorded game snapshots $\times$ 2 policies, 1{,}000 random frames, 1{,}780 two-squad sequences, and 8 key-edit cases.
+Separately, \code{tb\_lanchester} runs 19 directed FSM checks and \code{tb\_vga\_frame} renders full frames from the RGB pins
+(Fig.~\ref{fig:vga}). A deliberately corrupted expected byte was detected, which confirms the
+testbenches can fail.
+\par}
+\clearpage
+
+%% ============================== PAGE 4 ==============================
+\section*{Results, Resource Numbers and Challenges}
+\vspace{-4pt}
+\begin{table}[h]
+\centering\footnotesize
+\begin{minipage}[t]{0.47\textwidth}\centering
+\caption{Quartus fit and timing, submitted build (Dec 2, 2026), 10M50DAF484C7G.}
+\label{tab:res}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Total logic elements & 20{,}794 / 49{,}760 (42\,\%)\\
+\quad Combinational functions & 19{,}844\\
+\quad Dedicated logic registers & 5{,}905 (12\,\%)\\
+Total memory bits & 280 / 1{,}677{,}312 ($<$1\,\%)\\
+Embedded multiplier 9-bit elements & 96 / 288 (33\,\%)\\
+PLLs & 0 / 4\\
+Pins & 121 / 360 (34\,\%)\\
+\midrule
+Setup slack, slow 85\,\textdegree C, 50~MHz & $+3.004$~ns\\
+\quad (equivalent $f_{\max}$) & $\approx$58.8~MHz\\
+Hold slack (worst, fast 0\,\textdegree C) & $+0.113$~ns\\
+Critical warnings / latches & 0 / 0\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\textwidth}\centering
+\caption{Board tests (DE10-Lite over USB-UART).}
+\label{tab:tests}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Directed / game trace / random frames & 34 / 182 / 1{,}000\\
+Two-squad sequences (\code{SW1} up) & 1{,}780\\
+\textbf{Total, byte-exact vs.\ reference} & \textbf{2{,}996 / 2{,}996}\\
+Corrupted frame $\to$ LEDR1, HEX5:4 \code{01}, recovery & pass\\
+Round trip PC$\to$board$\to$PC (median, p95) & 15.9, 19.5~ms\\
+FPGA compute per decision (9$\times$4 units) & 38 clk = 0.76~\textmu s\\
+\midrule
+\multicolumn{2}{@{}l}{\emph{DefeatRoaches, step mode, seeds 1--10, mean score}}\\
+CLOSEST, board = reference, game for game & 32.1\\
+FOCUS, board = reference (1{,}102 decisions) & \textbf{62.4}\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+\vspace{-10pt}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Squad tactics on vs.\ off (\code{SW1}), scripted two-squad layouts, FOCUS, seeds 1--10, first wave.
+Board runs were identical to the model run for run (60 \code{SW1}-on runs, 0 link errors). Won / held to the timer / lost.}
+\label{tab:sw1}
+\begin{tabularx}{\textwidth}{@{}llccX@{}}
+\toprule
+Layout & Situation & \code{SW1} on & \code{SW1} off & Reading\\
+\midrule
+\code{safe\_hold} & 6 Marines vs 4 Roaches; +3 Marines at loop 240 & \textbf{7/0/3} & 0/0/10 & holding out of range until help arrives wins\\
+\code{regroup\_wins} & squads apart, each too weak alone & 9/0/1 & 10/0/0 & both work; regrouping costs time\\
+\code{strong\_a} & one squad strong alone & 9/1/0 & 8/0/2 & small gain\\
+\code{regroup\_wide\_4} & 3 + 4 Marines, little margin & 0/1/9 & 0/0/10 & falls back mid-fight; fewer kills\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\vspace{-8pt}
+
+{\small
+\textbf{Outcome.} Every feature in the approved proposal runs on the board: both targeting policies, the four-state
+squad FSM, VGA strength bars and squad colours (also while paused with \code{SW8}), error detection with
+recovery, and the cycle count on \code{HEX3:0}. We wrote our predictions for the squad
+layouts down and committed them before any run. The rule helps in exactly the case it is meant
+for: not taking a fight that cannot be won yet (\code{safe\_hold}). With less margin it can fall back
+mid-fight and do worse (\code{regroup\_wide\_4}).
+A 384-fight calibration confirmed the square law: the observed crossover sits just above $N = 2M$, i.e.\
+$K\approx4.6$ rather than our $K=4$. We left the tie case ($N=2M$, which the board calls a win) as a
+documented one-operator fix rather than change a verified build before the demo.
+
+\textbf{Challenge 1: timing of the strength datapath.} The first \code{lanchester\_ctrl} computed every
+sum, square and comparison in one cycle and missed 50~MHz by $-33.7$~ns. We rebuilt it as the
+sequential datapath of Fig.~\ref{fig:block}: one accumulation per clock, a register after each multiply,
+$K=4$ as a shift, and a division-free $P_E$. Slack went to $+4.09$~ns, and to $+3.004$~ns in the final build, for
+21 extra clocks (0.42~\textmu s) against a serial round trip in milliseconds.
+
+\textbf{Challenge 2: the squad FSM stalled the game.} The first FALLBACK held position \emph{inside}
+Roach range, so squads were shot without shooting back (the ``wave-2 stall''). We separated the cases:
+FALLBACK moves to a point 6 map units further from the Roaches, recomputed each decision and clamped to the arena, until out of range; HOLD waits there safely;
+and a cornered or timed-out squad (56 decisions) makes a committed last-stand ATTACK. A
+second problem was that $P_E=4M^2$ ignored Roach health, so squads fell back from nearly won fights.
+Counting HP (shift-adds, no extra multiplier) raised \code{regroup\_wins} from 2 to 9 waves won out of 10.
+
+\textbf{Challenge 3: scenarios and reproducibility.} DefeatRoaches ends a round as soon as units it did not spawn
+take part, so a true two-squad map was impossible. We built scripted layouts from the map's own units and ran
+SC2 in step mode with fixed seeds, which made every board run comparable with the model run for run.
+Live unit edits with \code{KEY0}/\code{KEY1} replaced the proposed key reset; reset became
+\code{KEY0}+\code{KEY1} held for about 1~s, and the pause moved to \code{SW8}.
+\par}
+
+\end{document}
