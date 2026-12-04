@@ -1,0 +1,12 @@
+Info (10281): Verilog HDL Declaration information at uart_rx.sv(9): object "data" differs only in case from object "DATA" in the same scope File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/uart_rx.sv Line: 9
+Info (10281): Verilog HDL Declaration information at frame_rx.sv(31): object "S_SNAP" differs only in case from object "s_snap" in the same scope File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/frame_rx.sv Line: 31
+Info (10281): Verilog HDL Declaration information at frame_rx.sv(31): object "S_NF" differs only in case from object "s_nf" in the same scope File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/frame_rx.sv Line: 31
+Info (10281): Verilog HDL Declaration information at frame_rx.sv(31): object "S_NE" differs only in case from object "s_ne" in the same scope File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/frame_rx.sv Line: 31
+Warning (10268): Verilog HDL information at vga_text.sv(144): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_text.sv Line: 144
+Warning (10268): Verilog HDL information at vga_render.sv(92): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 92
+Warning (10268): Verilog HDL information at vga_render.sv(102): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 102
+Warning (10268): Verilog HDL information at vga_render.sv(156): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 156
+Warning (10268): Verilog HDL information at vga_render.sv(210): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 210
+Warning (10268): Verilog HDL information at vga_render.sv(226): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 226
+Warning (10268): Verilog HDL information at vga_render.sv(253): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/vga_render.sv Line: 253
+Warning (10268): Verilog HDL information at lanchester_ctrl.sv(222): always construct contains both blocking and non-blocking assignments File: /home/vaughn/Dev/eecs3216-fpga-sc2-tactics/rtl/lanchester_ctrl.sv Line: 222
