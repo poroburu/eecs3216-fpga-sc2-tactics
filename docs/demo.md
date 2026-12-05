@@ -175,7 +175,7 @@ tools/demo.sh badframe      # press Enter between the three steps
 
 ## 6. Verification (Hafsa or Marlin, 30 s)
 
-Point at the `check` output from setup: 2,976 frames over the real UART, every reply byte equal to
+Point at the `check` output from setup: 2,996 frames over the real UART, every reply byte equal to
 the independent Python reference; the same vectors pass in simulation (Questa and Verilator)
 through the board's UART pin. Plus `tb_lanchester` (squad FSM alone) and `tb_vga_frame` (a full
 VGA frame captured to an image).

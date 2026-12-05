@@ -5,9 +5,11 @@ computed for the switches the board reports, and the run fails if they change mi
 The `lanchester` set is stateful; every sequence starts with a zero-enemy frame that puts the
 squad FSM into a known state, so no board reset is needed. Do not press KEY0/KEY1 during a run.
 
-usage: python3 host/hw_check.py [--port win:COM5] [--set directed sc2_trace random lanchester] [--limit N]
+usage: python3 host/hw_check.py [--port win:COM5 | /dev/ttyUSB0 | COM5] [--set directed sc2_trace random lanchester]
+                                [--limit N] [--log docs/evidence/hw_check_<what>.txt]
+--log also writes the output to a file, headed by the date, port and commit, so a run can be kept as evidence.
 """
-import argparse, json, sys, time
+import argparse, json, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from sc2fpga.protocol import decode_request, decode_reply, encode_reply, Reply, STATUS, OK
@@ -18,7 +20,22 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--port", default="win:COM5")
 ap.add_argument("--set", nargs="+", default=["directed", "sc2_trace", "random", "lanchester"])
 ap.add_argument("--limit", type=int, default=0)
+ap.add_argument("--log", help="also write the output to this file")
 a = ap.parse_args()
+
+log = open(a.log, "w") if a.log else None
+_print = print
+def print(*args, **kw):
+    _print(*args, **kw)
+    if log:
+        _print(*args, file=log, flush=True)
+if log:
+    try:
+        rev = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
+                             capture_output=True, text=True).stdout.strip()
+    except OSError:
+        rev = "unknown"
+    _print(f"# hw_check {time.strftime('%Y-%m-%d %H:%M %Z')}, port {a.port}, sets {' '.join(a.set)}, commit {rev}", file=log)
 
 link = open_transport(a.port)
 total = bad = 0; policy_seen = None; sw_v2 = None; lat = []; cyc = []

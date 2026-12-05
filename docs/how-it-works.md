@@ -216,7 +216,7 @@ trick, so a mistake in either one shows up as a mismatch.
 | Real SC2 snapshots × both policies | Verilator | 182 | all pass |
 | Random frames: clustered positions, HP ties, random reach | Verilator | 1,000 | all pass |
 | Two-squad Lanchester sequences, all switch modes | Verilator and Questa | 1,780 | all pass |
-| The same 2,976 frames over the real USB-UART to the board | `host/hw_check.py` | 2,976 | all pass (both `SW0` settings; Dec 2 with `SW0`, `SW1` up) |
+| The same 2,996 frames over the real USB-UART to the board | `host/hw_check.py` | 2,996 | all pass (both `SW0` settings; Dec 2 with `SW0`, `SW1` up) |
 | Live games, board vs software, seeds 1–10 | `sc2_demo.py` | 10 games | every game identical (score, length, orders) |
 | Testbench catches a deliberately corrupted expected byte | mutation check | 1 | detected |
 

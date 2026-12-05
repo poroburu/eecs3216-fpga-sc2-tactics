@@ -314,7 +314,7 @@ Agree on it as a team.
 - **Q: How was it tested?** `sim/tb_sc2fpga.sv` sends every test frame bit by bit into the
   board's RX pin and checks every reply byte, including directed bad-checksum, bad-count,
   bad-range and timeout cases, each followed by a good frame. On the board,
-  `tools/demo.sh check` sends 2,976 frames over the real cable: all match.
+  `tools/demo.sh check` sends 2,996 frames over the real cable: all match.
 
 ### Vladislav: `sc2fpga_top.sv`, `key_ctrl.sv`
 
@@ -345,7 +345,7 @@ Agree on it as a team.
 | PLLs | 0 |
 | Timing | 50 MHz, **+3.004 ns** setup slack, +0.113 ns hold, no failing paths |
 | Clocks per decision | nF·nE + 2 (e.g. 23 for 7 vs 3); max 258 = 5.16 µs |
-| Tests | 2,976 frames in simulation **and** on the board, every byte equal to the Python reference |
+| Tests | 2,996 frames in simulation **and** on the board, every byte equal to the Python reference |
 
 ## 9. If you don't know an answer
 
