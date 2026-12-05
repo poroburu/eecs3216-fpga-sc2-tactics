@@ -1,0 +1,17 @@
+# Table 1 source: tools/qbuild.sh quartus/sc2fpga sc2fpga, 2026-12-04 21:46 EST
+# commit 0a812a7ee13f53c99787ee590b70811336054a54 (rtl/ or quartus/ modified)
+# (the "modified" flag is only the final newline added to quartus/sc2fpga/sc2fpga.qsf in this commit; no RTL change)
+# sof sha256 31ea200fd488c2a41356f2e2135d6c3c5c7d3a44dc712a47b51b33c7c56e38c5
+Fitter Status : Successful - Fri Dec  4 21:46:44 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Device : 10M50DAF484C7G
+Total logic elements : 20,794 / 49,760 ( 42 % )
+    Total combinational functions : 19,844 / 49,760 ( 40 % )
+    Dedicated logic registers : 5,905 / 49,760 ( 12 % )
+Total pins : 121 / 360 ( 34 % )
+Total memory bits : 280 / 1,677,312 ( < 1 % )
+Embedded Multiplier 9-bit elements : 96 / 288 ( 33 % )
+Total PLLs : 0 / 4 ( 0 % )
+Setup slack, slow 85C, 20 ns clock : +3.004 ns  (f_max = 1000/(20 - slack) = 58.8 MHz)
+Worst hold slack                   : +0.113 ns  (Fast 1200mV 0C Model Hold 'clk50')
+Critical warnings / latch warnings : 0 / 0

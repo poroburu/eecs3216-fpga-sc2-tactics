@@ -5,6 +5,7 @@
   introduction and sources; p.3 hardware design and simulation; p.4 results, Quartus numbers, challenges.
 - Every number comes from [../results.md](../results.md), [../report-evidence.md](../report-evidence.md)
   and [../evidence/](../evidence/). If the RTL changes, recompile and update Table 1 first.
+- [../reproduce.md](../reproduce.md) gives the commands that regenerate Table 1 and Table 2.
 - If the video goes in the zip as a link, set `\videourl` near the top of `main.tex`.
 
 Build (TeX Live or TinyTeX; needs tikz, titlesec, booktabs, tabularx, caption):

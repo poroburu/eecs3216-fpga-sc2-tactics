@@ -314,7 +314,7 @@ Critical warnings / latches & 0 / 0\\
 \end{tabular}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.50\textwidth}\centering
-\caption{Board tests (DE10-Lite over USB-UART).}
+\caption{Board tests (DE10-Lite over USB-UART). Game rows: Nov 8 (CLOSEST) and Nov 30 (FOCUS) bitstreams; \code{target\_select} is unchanged since Nov 8. Steps: \code{docs/reproduce.md}.}
 \label{tab:tests}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -322,7 +322,7 @@ Directed / game trace / random frames & 34 / 182 / 1{,}000\\
 Two-squad sequences (\code{SW1} up) & 1{,}780\\
 \textbf{Total, byte-exact vs.\ reference} & \textbf{2{,}996 / 2{,}996}\\
 Corrupted frame $\to$ LEDR1, HEX5:4 \code{01}, recovery & pass\\
-Round trip PC$\to$board$\to$PC (median, p95) & 15.9, 19.5~ms\\
+Round trip PC$\to$board$\to$PC (median, p95; Dec 2) & 17.1, 31.4~ms\\
 FPGA compute per decision (9$\times$4 units) & 38 clk = 0.76~\textmu s\\
 \midrule
 \multicolumn{2}{@{}l}{\emph{DefeatRoaches, step mode, seeds 1--10, mean score}}\\

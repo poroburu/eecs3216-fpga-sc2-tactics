@@ -19,7 +19,8 @@ one walks to the other, which holds: the one in Roach range, otherwise the small
 (retreat only while in Roach range, last stand when cornered; the smaller squad follows the larger
 one's retreat), HOLD (out of range and too weak, or in reserve while the other squad wins alone),
 and enemy strength from Roach health (P_E = 4·M·ΣHP/145, which is 4·M² at full health). Compiled
-December 2, 2026: 20,794 LEs, +3.004 ns setup / +0.113 ns hold slack, `hw_check` 2996/2996; the
+December 2, 2026: 20,794 LEs, +3.004 ns setup / +0.113 ns hold slack, `hw_check` 2996/2996 (read from the console; that run's log was not saved, so rerun
+`tools/demo.sh check --log docs/evidence/hw_check_submitted.txt` to keep one, see [reproduce.md](reproduce.md)); the
 full summary is in
 [`evidence/sc2fpga-fit-and-timing-dec2-reserve.txt`](evidence/sc2fpga-fit-and-timing-dec2-reserve.txt).
 Earlier Dec 2 builds: separate HOLD state 20,764 LEs, +3.848 ns
@@ -27,18 +28,20 @@ Earlier Dec 2 builds: separate HOLD state 20,764 LEs, +3.848 ns
 ([`dec2-hp`](evidence/sc2fpga-fit-and-timing-dec2-hp.txt)); before it 20,546 LEs, +3.742 ns ([`dec2`](evidence/sc2fpga-fit-and-timing-dec2.txt)); the
 December 1 build was 20,255 LEs, +3.471 ns ([`dec1`](evidence/sc2fpga-fit-and-timing-dec1.txt));
 the November 30 labelled build 20,182 LEs, +3.376 ns.
+Rebuilt from source on December 4 with `tools/qbuild.sh` (same numbers, bit for bit in the
+summary): [`evidence/table1-rebuild-dec4.txt`](evidence/table1-rebuild-dec4.txt).
 **These are the numbers to quote on report page 4.** The unlabelled Nov 30 build
 ([`evidence/sc2fpga-fit-and-timing.txt`](evidence/sc2fpga-fit-and-timing.txt)) is superseded.
 
 | Resource | Dec 2 (submitted build) | Nov 30 (Lanchester, no labels) | Nov 8 (targeting only) |
 |---|---|---|---|
-| Logic elements | **20,782 / 49,760 (42 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
+| Logic elements | **20,794 / 49,760 (42 %)** | 18,416 (37 %) | 15,847 (32 %); about 9,200 of these draw the target lines |
 | Registers | 5,905 | 5,788 | 4,194 |
 | Embedded multiplier 9-bit elements | 96 / 288 | 88 | 68 (4 for distances, 64 for 16 VGA target lines) |
 | Memory bits | 280: two register delay chains (`rst_sync`, 198 bits; a VGA pipeline delay, 82 bits) that Quartus packed into M9K shift registers. No data is stored in RAM; the font ROM is logic | 229 | 0 (unit records are held in registers so the VGA renderer can read all 32 in parallel) |
 | PLLs | 0 (VGA uses a 25 MHz pixel enable from the 50 MHz clock) | 0 | 0 |
 | Pins | 121 / 360 | 121 | 121 |
-| Timing at 50 MHz | setup slack **+3.076 ns** (slow 85 °C); worst hold slack +0.101 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
+| Timing at 50 MHz | setup slack **+3.004 ns** (slow 85 °C); worst hold slack +0.113 ns (fast 0 °C); no failing paths | +4.092 ns setup, +0.118 ns hold | +4.283 ns setup, +0.109 ns hold |
 
 No critical warnings in the December 2 compile.
 
@@ -82,7 +85,8 @@ The VGA frame period in simulation is 16,800,000 ns, exactly 800 × 525 × 2 clo
 | Measure | Value |
 |---|---|
 | FPGA compute | `nF·nE + 2` clocks. 9 Marines × 4 Roaches = 38 clocks = 0.76 µs. Maximum 258 clocks = 5.16 µs |
-| Round trip, PC → board → PC, through the PowerShell bridge | median 15.9 ms, p95 19.5 ms, max 34.6 ms (1,216 frames) |
+| Round trip, PC → board → PC, through the PowerShell bridge, V2 frames (Dec 2, health-based P_E build, the last logged `hw_check`) | median 17.1 ms, p95 31.4 ms, max 70.8 ms (2,976 frames, `evidence/hw_check_dec2_hp_strength.txt`) |
+| Same, V1 frames (November 8, targeting-only build) | median 15.9 ms, p95 19.5 ms, max 34.6 ms (1,216 frames) |
 | Real-time game, visible client | 52 decisions in a 28 s game, 0 link errors, median 16.7 ms |
 
 The round trip is dominated by UART bytes (a 9 + 4 frame is 63 bytes, 5.5 ms) and USB and

@@ -37,12 +37,15 @@ over a UART link we built; the board draws its own view on VGA.
 ```bash
 tools/demo.sh build         # Quartus compile (~2 min)
 tools/demo.sh program       # load the bitstream (volatile)
-tools/demo.sh check         # 2,976 frames over UART, compared byte for byte with the reference
+tools/demo.sh check         # 2,996 frames over UART, compared byte for byte with the reference
 sim/run_sim.sh              # the same vectors in Questa; sim/run_verilator.sh for Verilator
 python3 -m unittest discover -s sim -p 'test_*.py'   # host unit tests
 ```
 
 Python environment: `uv venv host/.venv && VIRTUAL_ENV=host/.venv uv pip install -r host/requirements.txt`.
+
+To reproduce the report's Table 1 and Table 2 (with or without a board), follow
+[docs/reproduce.md](docs/reproduce.md).
 
 ## Dates
 
